@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+
+# Caches
+.pytest_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# Local secrets — never commit the OpenAI key
+.env
+
+# Response + price caches are reproducible artefacts, not source. They are
+# regenerated deterministically from the pre-registered config, so we keep them
+# out of version control to avoid bloating the repo and leaking API content.
+cache/
+data_cache/

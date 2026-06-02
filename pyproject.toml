@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "llm-alpha-leakage"
+version = "0.1.0"
+description = "Benchmark separating LLM stock-prediction skill from training-data memorisation"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+
+# Deps are pinned exactly: the leakage statistic must be reproducible across
+# machines and re-runs, and silent upstream changes (e.g. yfinance schema, a new
+# OpenAI SDK surface) would invalidate a pre-registered run.
+dependencies = [
+    "openai==1.59.7",
+    "pandas==2.2.3",
+    "numpy==2.1.3",
+    "statsmodels==0.14.4",
+    "yfinance==0.2.50",
+    "pyarrow==18.1.0",
+    "pyyaml==6.0.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==8.3.4",
+    "mypy==1.14.1",
+    "jupyter==1.1.1",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = [
+    "integration: end-to-end slices that may hit the network or a live API",
+]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = ["src"]
+
+# These libraries ship no type information. We keep strict checking on our own
+# code and only waive the missing-stub errors at their import boundary.
+[[tool.mypy.overrides]]
+module = ["pandas.*", "numpy.*", "yaml", "yfinance.*", "statsmodels.*"]
+ignore_missing_imports = true

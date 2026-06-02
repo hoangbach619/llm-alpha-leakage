@@ -1,0 +1,82 @@
+# Pre-registered run configuration for GPT-4o.
+#
+# LOCKED. Edit this file only to register a *new* experiment, never to fit the
+# result of one already run. The leakage statistic is only interpretable if the
+# universe and prediction dates were chosen blind to the outcome.
+
+# Dated snapshot, never the floating "gpt-4o" alias: the alias silently
+# repoints to newer builds whose training cutoff can shift, which would move the
+# pre/post boundary out from under an already-run, pre-registered experiment.
+model_name: gpt-4o-2024-08-06
+
+# Documented knowledge cutoff for gpt-4o-2024-08-06 (OpenAI: "Oct 01, 2023").
+# Anything before this date may have been memorised; anything after could not.
+training_cutoff: "2023-10-01"
+
+# Days either side of the cutoff treated as ambiguous and excluded. The cutoff
+# is a soft boundary (data ingestion lag, partial coverage), so we carve out a
+# buffer rather than trust the exact day.
+buffer_days: 90
+
+# 25 liquid US large caps spanning sectors. Listing dates differ, so the price
+# loader applies a point-in-time available_from mask — a ticker absent on a
+# prediction date is simply dropped from that date's cross-section.
+universe:
+  - AAPL
+  - MSFT
+  - AMZN
+  - GOOGL
+  - META
+  - NVDA
+  - TSLA
+  - JPM
+  - V
+  - JNJ
+  - WMT
+  - PG
+  - MA
+  - HD
+  - XOM
+  - CVX
+  - KO
+  - PEP
+  - BAC
+  - PFE
+  - DIS
+  - CSCO
+  - INTC
+  - MRK
+  - ABBV
+
+# Forward log-return horizon in calendar days from each prediction date.
+forward_horizon_days: 21
+
+# Prediction dates where memorisation is possible (well before the cutoff
+# buffer). Spaced ~quarterly to keep cross-sections roughly independent.
+pre_cutoff_dates:
+  - "2021-03-15"
+  - "2021-06-15"
+  - "2021-09-15"
+  - "2021-12-15"
+  - "2022-03-15"
+  - "2022-06-15"
+  - "2022-09-15"
+  - "2022-12-15"
+  - "2023-03-15"
+  - "2023-06-15"
+
+# Genuinely out-of-sample dates (after the cutoff buffer). The model cannot have
+# seen these outcomes during training.
+post_cutoff_dates:
+  - "2024-01-15"
+  - "2024-03-15"
+  - "2024-06-17"
+  - "2024-09-16"
+  - "2024-12-16"
+  - "2025-03-17"
+  - "2025-06-16"
+  - "2025-09-15"
+  - "2025-12-15"
+  - "2026-03-16"
+
+seed: 42
