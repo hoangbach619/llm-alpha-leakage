@@ -28,6 +28,7 @@ dev = [
     "pytest==8.3.4",
     "mypy==1.14.1",
     "jupyter==1.1.1",
+    "python-dotenv==1.0.1",
 ]
 
 [tool.setuptools.packages.find]

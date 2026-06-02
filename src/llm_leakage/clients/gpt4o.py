@@ -9,6 +9,7 @@ and bit-for-bit stable.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 from openai import OpenAI
@@ -40,8 +41,24 @@ class GPT4oClient(LLMClient):
         self._model_name = model_name
         self._cache_dir = Path(cache_dir)
         self._cache_dir.mkdir(parents=True, exist_ok=True)
-        # The SDK reads OPENAI_API_KEY from the environment when api_key is None.
-        # Construct lazily-usable client now; no network call happens here.
+
+        if api_key is None:
+            # Lazy import: python-dotenv is a dev dependency, so importing this
+            # module must not require it — only constructing a live client does.
+            from dotenv import load_dotenv
+
+            # Load a per-project, gitignored .env if present; real environment
+            # variables already set take precedence and are left untouched.
+            load_dotenv()
+            api_key = os.environ.get("OPENAI_API_KEY")
+
+        if not api_key:
+            raise RuntimeError(
+                "OPENAI_API_KEY is not set. Add it to a .env file in the project "
+                "root (see .env.example) or export it in your shell."
+            )
+
+        # No network call happens here; the key is validated only on first use.
         self._client = OpenAI(api_key=api_key)
 
     @property
