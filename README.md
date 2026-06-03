@@ -50,12 +50,13 @@ locally against the cached, pre-registered config.
 
 ```
 src/llm_leakage/
-  clients/      LLM interface — abstract LLMClient + GPT4oClient (cached)
+  clients/      LLM interface — abstract LLMClient + GPT4oClient, GeminiClient (cached)
   data/         point-in-time universe + price/return loading
   experiment/   prompt -> signal -> per-date IC -> pre/post test
   stats/        information coefficient and the leakage statistic
   config.py     frozen, validated pre-registration loaded from YAML
-configs/gpt4o.yaml   the locked GPT-4o run config
+configs/gpt4o.yaml    locked GPT-4o run config (cutoff Oct 2023)
+configs/gemini.yaml   locked Gemini 2.5 Pro run config (cutoff Jan 2025)
 tests/unit, tests/integration
 docs/methodology/    (empty for now)
 notebooks/run_slice.ipynb   end-to-end slice on a short, cheap date range

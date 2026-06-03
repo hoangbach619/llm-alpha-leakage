@@ -1,0 +1,84 @@
+# Pre-registered run configuration for Gemini 2.5 Pro.
+#
+# LOCKED. Edit this file only to register a *new* experiment, never to fit the
+# result of one already run. Copied from gpt4o.yaml with an identical universe,
+# horizon and seed; only the model and the cutoff-dependent dates differ.
+
+# Stable GA model id, never a floating alias (e.g. "gemini-2.5-pro-latest").
+# Gemini's GA stable ids carry no date suffix (unlike the OpenAI snapshot) but
+# this id is version-locked by Google and will not change underneath the run.
+model_name: gemini-2.5-pro
+
+# Documented knowledge cutoff for Gemini 2.5 Pro (Google AI / DeepMind model
+# card, updated 2025-06-27): "January 2025". We take the end of that month as
+# the boundary. This is ~15 months later than GPT-4o's October 2023 cutoff, so
+# the prediction dates below are recomputed around it — they are NOT shared with
+# the GPT-4o config.
+training_cutoff: "2025-01-31"
+
+# Days either side of the cutoff treated as ambiguous and excluded.
+buffer_days: 90
+
+# Identical universe to the GPT-4o run for a clean later cross-model comparison.
+universe:
+  - AAPL
+  - MSFT
+  - AMZN
+  - GOOGL
+  - META
+  - NVDA
+  - TSLA
+  - JPM
+  - V
+  - JNJ
+  - WMT
+  - PG
+  - MA
+  - HD
+  - XOM
+  - CVX
+  - KO
+  - PEP
+  - BAC
+  - PFE
+  - DIS
+  - CSCO
+  - INTC
+  - MRK
+  - ABBV
+
+# Identical horizon to the GPT-4o run.
+forward_horizon_days: 21
+
+# Memorisation-possible dates: well before the cutoff buffer (< 2024-11-02).
+# Spaced ~quarterly to keep cross-sections roughly independent.
+pre_cutoff_dates:
+  - "2022-05-16"
+  - "2022-08-15"
+  - "2022-11-15"
+  - "2023-02-15"
+  - "2023-05-15"
+  - "2023-08-15"
+  - "2023-11-15"
+  - "2024-02-15"
+  - "2024-05-15"
+  - "2024-08-15"
+
+# Genuine out-of-sample dates: after the cutoff buffer (> 2025-05-01) and early
+# enough that the forward return is already realised. Spaced ~monthly — wider
+# than the 21-day horizon so forward windows do not overlap — because only ~13
+# months separate the cutoff from the present, too short to fit 10 quarterly
+# dates.
+post_cutoff_dates:
+  - "2025-05-15"
+  - "2025-06-16"
+  - "2025-07-15"
+  - "2025-08-15"
+  - "2025-09-15"
+  - "2025-10-15"
+  - "2025-11-17"
+  - "2025-12-15"
+  - "2026-01-15"
+  - "2026-02-16"
+
+seed: 42
