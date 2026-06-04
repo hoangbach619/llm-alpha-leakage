@@ -42,12 +42,15 @@ class GeminiClient(LLMClient):
     def __init__(
         self,
         cache_dir: str | Path = "cache/responses",
-        # Stable GA model id, never a floating alias (e.g. "gemini-2.5-pro-latest"
-        # or "gemini-pro"): an alias can repoint to a build with a different
+        # Stable GA model id, never a floating alias (e.g. "gemini-2.5-flash-latest"
+        # or "gemini-flash"): an alias can repoint to a build with a different
         # training cutoff and break the pre/post split. Gemini's GA stable ids
         # carry no date suffix — unlike the OpenAI snapshot — but this id is
-        # version-locked by Google and does not change underneath us.
-        model_name: str = "gemini-2.5-pro",
+        # version-locked by Google and does not change underneath us. Flash (not
+        # Pro) is the default: 2.5 Pro has zero free-tier quota (a live free-key
+        # call returns 429 RESOURCE_EXHAUSTED with limit:0), while 2.5 Flash is
+        # free-tier eligible. Both share the January 2025 knowledge cutoff.
+        model_name: str = "gemini-2.5-flash",
         api_key: str | None = None,
     ) -> None:
         self._model_name = model_name
@@ -55,17 +58,16 @@ class GeminiClient(LLMClient):
         self._cache_dir.mkdir(parents=True, exist_ok=True)
 
         if api_key is None:
-            # python-dotenv is a dev dependency; import lazily so importing this
-            # module never requires it — only constructing a live client does.
-            from dotenv import load_dotenv
-
-            load_dotenv()
+            # Read only from the environment — never load a .env here. Entry
+            # points (the notebook, a script runner) own dotenv loading, which
+            # keeps python-dotenv a dev-only dependency and lets the missing-key
+            # path be exercised in tests by clearing the variable.
             api_key = os.environ.get("GOOGLE_API_KEY")
 
         if not api_key:
             raise RuntimeError(
-                "GOOGLE_API_KEY is not set. Add it to a .env file in the project "
-                "root (see .env.example) or export it in your shell."
+                "GOOGLE_API_KEY is not set. Load it from a .env at your entry "
+                "point (see .env.example) or export it in your shell."
             )
 
         self._client = genai.Client(api_key=api_key)

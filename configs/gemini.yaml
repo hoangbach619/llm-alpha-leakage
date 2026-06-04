@@ -1,19 +1,23 @@
-# Pre-registered run configuration for Gemini 2.5 Pro.
+# Pre-registered run configuration for Gemini 2.5 Flash.
 #
 # LOCKED. Edit this file only to register a *new* experiment, never to fit the
 # result of one already run. Copied from gpt4o.yaml with an identical universe,
 # horizon and seed; only the model and the cutoff-dependent dates differ.
 
-# Stable GA model id, never a floating alias (e.g. "gemini-2.5-pro-latest").
+# Stable GA model id, never a floating alias (e.g. "gemini-2.5-flash-latest").
 # Gemini's GA stable ids carry no date suffix (unlike the OpenAI snapshot) but
 # this id is version-locked by Google and will not change underneath the run.
-model_name: gemini-2.5-pro
+# 2.5 Flash (not 2.5 Pro) because Pro carries zero free-tier quota — a live run
+# on a free key returns HTTP 429 RESOURCE_EXHAUSTED with limit:0 — whereas Flash
+# is free-tier eligible (15 RPM / 250K TPM / 1,500 RPD).
+model_name: gemini-2.5-flash
 
-# Documented knowledge cutoff for Gemini 2.5 Pro (Google AI / DeepMind model
-# card, updated 2025-06-27): "January 2025". We take the end of that month as
-# the boundary. This is ~15 months later than GPT-4o's October 2023 cutoff, so
-# the prediction dates below are recomputed around it — they are NOT shared with
-# the GPT-4o config.
+# Documented knowledge cutoff for Gemini 2.5 Flash (Google "Gemini 2.5 Flash
+# Model Card", published/updated December 2025): "January 2025" — identical to
+# 2.5 Pro's cutoff, so the dates below are unchanged from the Pro config. We
+# take the end of that month as the boundary. This is ~15 months later than
+# GPT-4o's October 2023 cutoff, so the prediction dates below are NOT shared
+# with the GPT-4o config.
 training_cutoff: "2025-01-31"
 
 # Days either side of the cutoff treated as ambiguous and excluded.

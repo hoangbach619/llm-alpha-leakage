@@ -22,7 +22,7 @@ def test_shipped_config_loads_and_validates() -> None:
 
 def test_gemini_config_loads_and_validates() -> None:
     cfg = load_config(_GEMINI_CONFIG)
-    assert cfg.model_name == "gemini-2.5-pro"
+    assert cfg.model_name == "gemini-2.5-flash"
     assert len(cfg.pre_cutoff_dates) == 10
     assert len(cfg.post_cutoff_dates) == 10
     assert max(cfg.pre_cutoff_dates) < min(cfg.post_cutoff_dates)

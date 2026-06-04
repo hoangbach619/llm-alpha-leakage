@@ -22,7 +22,7 @@ def test_missing_api_key_raises_clear_error(
 def test_explicit_api_key_is_accepted(tmp_path: Path) -> None:
     # An explicit key bypasses the environment entirely; no network call here.
     client = GeminiClient(api_key="test-key", cache_dir=tmp_path / "cache")
-    assert client.model_name == "gemini-2.5-pro"
+    assert client.model_name == "gemini-2.5-flash"
 
 
 def test_cache_key_does_not_collide_with_gpt4o(tmp_path: Path) -> None:

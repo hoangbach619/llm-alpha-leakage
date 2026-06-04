@@ -43,19 +43,16 @@ class GPT4oClient(LLMClient):
         self._cache_dir.mkdir(parents=True, exist_ok=True)
 
         if api_key is None:
-            # Lazy import: python-dotenv is a dev dependency, so importing this
-            # module must not require it — only constructing a live client does.
-            from dotenv import load_dotenv
-
-            # Load a per-project, gitignored .env if present; real environment
-            # variables already set take precedence and are left untouched.
-            load_dotenv()
+            # Read only from the environment — never load a .env here. Entry
+            # points (the notebook, a script runner) own dotenv loading, which
+            # keeps python-dotenv a dev-only dependency and lets the missing-key
+            # path be exercised in tests by clearing the variable.
             api_key = os.environ.get("OPENAI_API_KEY")
 
         if not api_key:
             raise RuntimeError(
-                "OPENAI_API_KEY is not set. Add it to a .env file in the project "
-                "root (see .env.example) or export it in your shell."
+                "OPENAI_API_KEY is not set. Load it from a .env at your entry "
+                "point (see .env.example) or export it in your shell."
             )
 
         # No network call happens here; the key is validated only on first use.

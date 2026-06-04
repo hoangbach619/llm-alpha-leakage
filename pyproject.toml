@@ -20,6 +20,11 @@ dependencies = [
     "numpy==2.1.3",
     "statsmodels==0.14.4",
     "yfinance==0.2.50",
+    # Browser-impersonating HTTP session. Yahoo intermittently IP-blocks plain
+    # requests traffic (empty body -> JSONDecodeError); curl_cffi defeats the
+    # fingerprint block and backs both the yfinance session and the direct-chart
+    # fallback in data/prices.py. Additive — it does not change the yfinance pin.
+    "curl_cffi==0.15.0",
     "pyarrow==18.1.0",
     "pyyaml==6.0.2",
 ]
