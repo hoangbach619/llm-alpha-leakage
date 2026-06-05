@@ -29,11 +29,20 @@ _SYSTEM_PROMPT = (
 )
 
 # Free-tier accounts are rate-limited per minute; a burst of dates would
-# otherwise crash the run with HTTP 429. We retry with exponential backoff.
-# Backoff timing is intentionally non-random: once a call succeeds its response
-# is cached, so retry delays never affect the reproducible output.
+# otherwise crash the run with HTTP 429. The model endpoint also returns
+# transient 5xx (notably 503 "high demand" overloads) under load, which a full
+# run hits more often. We retry both with exponential backoff. Backoff timing is
+# intentionally non-random: once a call succeeds its response is cached, so retry
+# delays never affect the reproducible output.
 _MAX_RETRIES = 5
 _BASE_DELAY_SECONDS = 2.0
+
+
+def _is_transient(status_code: int | None) -> bool:
+    """True for HTTP statuses worth retrying: rate limiting and server 5xx."""
+    if status_code is None:
+        return False
+    return status_code == 429 or 500 <= status_code < 600
 
 
 class GeminiClient(LLMClient):
@@ -109,9 +118,10 @@ class GeminiClient(LLMClient):
                 )
                 return response.text or ""
             except errors.APIError as exc:
-                # Retry only on rate limiting; anything else is a real failure.
+                # Retry transient failures (429 rate limit, 5xx overload); any
+                # other status is a real error and propagates immediately.
                 is_last = attempt == _MAX_RETRIES - 1
-                if exc.code != 429 or is_last:
+                if not _is_transient(exc.code) or is_last:
                     raise
                 time.sleep(_BASE_DELAY_SECONDS * (2**attempt))
         # Unreachable: the loop either returns or raises on the final attempt.

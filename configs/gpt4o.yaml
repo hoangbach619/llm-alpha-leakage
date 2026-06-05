@@ -18,9 +18,11 @@ training_cutoff: "2023-10-01"
 # buffer rather than trust the exact day.
 buffer_days: 90
 
-# 25 liquid US large caps spanning sectors. Listing dates differ, so the price
+# ~50 liquid US large caps spanning sectors. Listing dates differ, so the price
 # loader applies a point-in-time available_from mask — a ticker absent on a
-# prediction date is simply dropped from that date's cross-section.
+# prediction date is simply dropped from that date's cross-section. Held
+# identical to the Gemini config so the later cross-model comparison varies only
+# the model and its cutoff-dependent dates.
 universe:
   - AAPL
   - MSFT
@@ -47,6 +49,31 @@ universe:
   - INTC
   - MRK
   - ABBV
+  - AVGO
+  - ORCL
+  - ADBE
+  - CRM
+  - ACN
+  - MCD
+  - ABT
+  - TMO
+  - COST
+  - NKE
+  - LLY
+  - DHR
+  - TXN
+  - QCOM
+  - AMD
+  - NFLX
+  - CMCSA
+  - WFC
+  - MS
+  - GS
+  - CAT
+  - HON
+  - UNH
+  - UPS
+  - LOW
 
 # Forward log-return horizon in calendar days from each prediction date.
 forward_horizon_days: 21

@@ -3,6 +3,11 @@
 # LOCKED. Edit this file only to register a *new* experiment, never to fit the
 # result of one already run. Copied from gpt4o.yaml with an identical universe,
 # horizon and seed; only the model and the cutoff-dependent dates differ.
+#
+# Power note: this revision (50-name universe, monthly dates) was decided before
+# any real IC was observed — it is driven purely by statistical power and the
+# autocorrelation of monthly sampling, not by a result. The config freezes after
+# the first full run.
 
 # Stable GA model id, never a floating alias (e.g. "gemini-2.5-flash-latest").
 # Gemini's GA stable ids carry no date suffix (unlike the OpenAI snapshot) but
@@ -14,7 +19,7 @@ model_name: gemini-2.5-flash
 
 # Documented knowledge cutoff for Gemini 2.5 Flash (Google "Gemini 2.5 Flash
 # Model Card", published/updated December 2025): "January 2025" — identical to
-# 2.5 Pro's cutoff, so the dates below are unchanged from the Pro config. We
+# 2.5 Pro's cutoff, so the dates below are computed around the same boundary. We
 # take the end of that month as the boundary. This is ~15 months later than
 # GPT-4o's October 2023 cutoff, so the prediction dates below are NOT shared
 # with the GPT-4o config.
@@ -23,7 +28,11 @@ training_cutoff: "2025-01-31"
 # Days either side of the cutoff treated as ambiguous and excluded.
 buffer_days: 90
 
-# Identical universe to the GPT-4o run for a clean later cross-model comparison.
+# ~50 liquid US large caps spanning sectors. Identical to the GPT-4o config for a
+# clean later cross-model comparison. Listing dates differ, so the price loader
+# applies a point-in-time available_from mask — a ticker absent on a prediction
+# date is dropped from that date's cross-section (the survivorship guard). All 50
+# have continuous price history across both the pre and post windows below.
 universe:
   - AAPL
   - MSFT
@@ -50,39 +59,89 @@ universe:
   - INTC
   - MRK
   - ABBV
+  - AVGO
+  - ORCL
+  - ADBE
+  - CRM
+  - ACN
+  - MCD
+  - ABT
+  - TMO
+  - COST
+  - NKE
+  - LLY
+  - DHR
+  - TXN
+  - QCOM
+  - AMD
+  - NFLX
+  - CMCSA
+  - WFC
+  - MS
+  - GS
+  - CAT
+  - HON
+  - UNH
+  - UPS
+  - LOW
 
 # Identical horizon to the GPT-4o run.
 forward_horizon_days: 21
 
-# Memorisation-possible dates: well before the cutoff buffer (< 2024-11-02).
-# Spaced ~quarterly to keep cross-sections roughly independent.
+# Memorisation-possible dates: monthly, well before the cutoff buffer
+# (< 2024-11-02). Monthly (not quarterly) for statistical power; the 30-day
+# spacing still exceeds the 21-day horizon, so forward windows do not overlap.
+# Residual serial dependence is handled at inference time by a block bootstrap
+# on the per-date IC series (see stats/leakage.py), not by wider spacing.
 pre_cutoff_dates:
-  - "2022-05-16"
-  - "2022-08-15"
   - "2022-11-15"
+  - "2022-12-15"
+  - "2023-01-15"
   - "2023-02-15"
+  - "2023-03-15"
+  - "2023-04-15"
   - "2023-05-15"
+  - "2023-06-15"
+  - "2023-07-15"
   - "2023-08-15"
+  - "2023-09-15"
+  - "2023-10-15"
   - "2023-11-15"
+  - "2023-12-15"
+  - "2024-01-15"
   - "2024-02-15"
+  - "2024-03-15"
+  - "2024-04-15"
   - "2024-05-15"
+  - "2024-06-15"
+  - "2024-07-15"
   - "2024-08-15"
+  - "2024-09-15"
+  - "2024-10-15"
 
-# Genuine out-of-sample dates: after the cutoff buffer (> 2025-05-01) and early
-# enough that the forward return is already realised. Spaced ~monthly — wider
-# than the 21-day horizon so forward windows do not overlap — because only ~13
-# months separate the cutoff from the present, too short to fit 10 quarterly
-# dates.
+# Genuine out-of-sample dates: monthly, after the cutoff buffer (> 2025-05-01)
+# and early enough that the 21-day forward return is already realised as of the
+# run date. Monthly spacing, same rationale as the pre window.
+#
+# KNOWN LIMITATION (single regime): Gemini 2.5 Flash's cutoff is January 2025, so
+# the entire post-cutoff window is May 2025 -> present — barely a year, and a
+# single macro/market regime. A genuine out-of-sample IC drop here is therefore
+# confounded with that one regime; we cannot separate "no memorisation" from "this
+# particular year was hard". This is an inherent weakness of test 1 on a recent-
+# cutoff model and must be cross-checked later on a longer-cutoff model (e.g. the
+# GPT-4o config, whose post window spans 2024-2026 across several regimes).
 post_cutoff_dates:
   - "2025-05-15"
-  - "2025-06-16"
+  - "2025-06-15"
   - "2025-07-15"
   - "2025-08-15"
   - "2025-09-15"
   - "2025-10-15"
-  - "2025-11-17"
+  - "2025-11-15"
   - "2025-12-15"
   - "2026-01-15"
-  - "2026-02-16"
+  - "2026-02-15"
+  - "2026-03-15"
+  - "2026-04-15"
 
 seed: 42

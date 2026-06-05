@@ -1,0 +1,152 @@
+# Pre-registered run configuration for Llama 3.3 70B, served by Groq.
+#
+# LOCKED. Edit this file only to register a *new* experiment, never to fit the
+# result of one already run. Copied from gemini.yaml with an identical universe,
+# horizon and seed; only the model and the cutoff-dependent dates differ.
+#
+# Power note: 50-name universe and monthly dates, decided before any real IC was
+# observed — driven by statistical power and the autocorrelation of monthly
+# sampling, not by a result. The config freezes after the first full run.
+
+# Pinned hosted model id, never a floating alias. This is the exact id Groq
+# serves and rate-limits by name; it is version-locked and will not repoint to a
+# build with a different training cutoff underneath the run.
+model_name: llama-3.3-70b-versatile
+
+# Documented knowledge cutoff for Llama 3.3 70B Instruct (Meta model card:
+# "The pretraining data has a cutoff of December 2023"). We take the end of that
+# month as the boundary. This is ~13 months EARLIER than Gemini 2.5 Flash's
+# January 2025 cutoff, so the prediction dates below are recomputed around it and
+# are NOT shared with the Gemini config.
+training_cutoff: "2023-12-31"
+
+# Days either side of the cutoff treated as ambiguous and excluded.
+buffer_days: 90
+
+# ~50 liquid US large caps spanning sectors. Identical to the Gemini and GPT-4o
+# configs for a clean cross-model comparison. Listing dates differ, so the price
+# loader applies a point-in-time available_from mask — a ticker absent on a
+# prediction date is dropped from that date's cross-section (the survivorship
+# guard). All 50 have continuous price history across both windows below.
+universe:
+  - AAPL
+  - MSFT
+  - AMZN
+  - GOOGL
+  - META
+  - NVDA
+  - TSLA
+  - JPM
+  - V
+  - JNJ
+  - WMT
+  - PG
+  - MA
+  - HD
+  - XOM
+  - CVX
+  - KO
+  - PEP
+  - BAC
+  - PFE
+  - DIS
+  - CSCO
+  - INTC
+  - MRK
+  - ABBV
+  - AVGO
+  - ORCL
+  - ADBE
+  - CRM
+  - ACN
+  - MCD
+  - ABT
+  - TMO
+  - COST
+  - NKE
+  - LLY
+  - DHR
+  - TXN
+  - QCOM
+  - AMD
+  - NFLX
+  - CMCSA
+  - WFC
+  - MS
+  - GS
+  - CAT
+  - HON
+  - UNH
+  - UPS
+  - LOW
+
+# Identical horizon to the Gemini and GPT-4o runs.
+forward_horizon_days: 21
+
+# Memorisation-possible dates: monthly, well before the cutoff buffer
+# (< 2023-10-02). Monthly (not quarterly) for statistical power; the 30-day
+# spacing still exceeds the 21-day horizon, so forward windows do not overlap.
+# Residual serial dependence is handled at inference time by a block bootstrap
+# on the per-date IC series (see stats/leakage.py), not by wider spacing.
+pre_cutoff_dates:
+  - "2021-10-15"
+  - "2021-11-15"
+  - "2021-12-15"
+  - "2022-01-15"
+  - "2022-02-15"
+  - "2022-03-15"
+  - "2022-04-15"
+  - "2022-05-15"
+  - "2022-06-15"
+  - "2022-07-15"
+  - "2022-08-15"
+  - "2022-09-15"
+  - "2022-10-15"
+  - "2022-11-15"
+  - "2022-12-15"
+  - "2023-01-15"
+  - "2023-02-15"
+  - "2023-03-15"
+  - "2023-04-15"
+  - "2023-05-15"
+  - "2023-06-15"
+  - "2023-07-15"
+  - "2023-08-15"
+  - "2023-09-15"
+
+# Genuine out-of-sample dates: monthly, after the cutoff buffer (> 2024-03-30)
+# and early enough that the 21-day forward return is already realised as of the
+# run date. Monthly spacing, same rationale as the pre window.
+#
+# REGIME NOTE: Llama 3.3's December 2023 cutoff gives a ~2-year post window
+# (2024-04 -> 2026-04) spanning several market regimes — this is the longer-
+# cutoff cross-check that the Gemini config's single-regime limitation called
+# for, where the post window was barely a year in one regime.
+post_cutoff_dates:
+  - "2024-04-15"
+  - "2024-05-15"
+  - "2024-06-15"
+  - "2024-07-15"
+  - "2024-08-15"
+  - "2024-09-15"
+  - "2024-10-15"
+  - "2024-11-15"
+  - "2024-12-15"
+  - "2025-01-15"
+  - "2025-02-15"
+  - "2025-03-15"
+  - "2025-04-15"
+  - "2025-05-15"
+  - "2025-06-15"
+  - "2025-07-15"
+  - "2025-08-15"
+  - "2025-09-15"
+  - "2025-10-15"
+  - "2025-11-15"
+  - "2025-12-15"
+  - "2026-01-15"
+  - "2026-02-15"
+  - "2026-03-15"
+  - "2026-04-15"
+
+seed: 42
