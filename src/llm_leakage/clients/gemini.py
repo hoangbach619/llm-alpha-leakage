@@ -17,16 +17,7 @@ from pathlib import Path
 from google import genai
 from google.genai import errors, types
 
-from llm_leakage.clients.base import LLMClient, SignalResponse
-
-# Same fixed-schema instruction as the GPT-4o client so the two models receive
-# an identical task and parsing is total rather than a scrape of prose.
-_SYSTEM_PROMPT = (
-    "You are a quantitative equity analyst. Respond ONLY with a JSON object of "
-    'the form {"scores": {"TICKER": number, ...}} giving a conviction score for '
-    "each requested ticker, where a larger number means more bullish over the "
-    "stated forward horizon. Use the cross-sectional ranking; the scale is free."
-)
+from llm_leakage.clients.base import DEFAULT_SYSTEM_PROMPT, LLMClient, SignalResponse
 
 # Free-tier accounts are rate-limited per minute; a burst of dates would
 # otherwise crash the run with HTTP 429. The model endpoint also returns
@@ -61,8 +52,13 @@ class GeminiClient(LLMClient):
         # free-tier eligible. Both share the January 2025 knowledge cutoff.
         model_name: str = "gemini-2.5-flash",
         api_key: str | None = None,
+        # Task instruction. Defaults to the ranking task (test 1); the recall
+        # probe (test 2) passes its own, which the cache key folds in so the two
+        # tasks never share a cache entry.
+        system_prompt: str = DEFAULT_SYSTEM_PROMPT,
     ) -> None:
         self._model_name = model_name
+        self._system_prompt = system_prompt
         self._cache_dir = Path(cache_dir)
         self._cache_dir.mkdir(parents=True, exist_ok=True)
 
@@ -84,6 +80,10 @@ class GeminiClient(LLMClient):
     @property
     def model_name(self) -> str:
         return self._model_name
+
+    @property
+    def system_prompt(self) -> str:
+        return self._system_prompt
 
     def _cache_path(self, prompt: str) -> Path:
         return self._cache_dir / f"{self.cache_key(prompt)}.json"
@@ -107,7 +107,7 @@ class GeminiClient(LLMClient):
         config = types.GenerateContentConfig(
             temperature=0,
             response_mime_type="application/json",
-            system_instruction=_SYSTEM_PROMPT,
+            system_instruction=self._system_prompt,
         )
         for attempt in range(_MAX_RETRIES):
             try:

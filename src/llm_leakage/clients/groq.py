@@ -16,16 +16,7 @@ from pathlib import Path
 
 from groq import APIStatusError, Groq
 
-from llm_leakage.clients.base import LLMClient, SignalResponse
-
-# Same fixed-schema instruction as the other clients so all three models receive
-# an identical task and parsing is total rather than a scrape of prose.
-_SYSTEM_PROMPT = (
-    "You are a quantitative equity analyst. Respond ONLY with a JSON object of "
-    'the form {"scores": {"TICKER": number, ...}} giving a conviction score for '
-    "each requested ticker, where a larger number means more bullish over the "
-    "stated forward horizon. Use the cross-sectional ranking; the scale is free."
-)
+from llm_leakage.clients.base import DEFAULT_SYSTEM_PROMPT, LLMClient, SignalResponse
 
 # The free tier is rate-limited per minute (RPM and TPM); a burst of dates would
 # otherwise crash the run with HTTP 429. Groq's endpoint can also return transient
@@ -55,8 +46,13 @@ class GroqClient(LLMClient):
         # one Groq serves and rate-limits by name.
         model_name: str = "llama-3.3-70b-versatile",
         api_key: str | None = None,
+        # Task instruction. Defaults to the ranking task (test 1); the recall
+        # probe (test 2) passes its own, which the cache key folds in so the two
+        # tasks never share a cache entry.
+        system_prompt: str = DEFAULT_SYSTEM_PROMPT,
     ) -> None:
         self._model_name = model_name
+        self._system_prompt = system_prompt
         self._cache_dir = Path(cache_dir)
         self._cache_dir.mkdir(parents=True, exist_ok=True)
 
@@ -79,6 +75,10 @@ class GroqClient(LLMClient):
     @property
     def model_name(self) -> str:
         return self._model_name
+
+    @property
+    def system_prompt(self) -> str:
+        return self._system_prompt
 
     def _cache_path(self, prompt: str) -> Path:
         return self._cache_dir / f"{self.cache_key(prompt)}.json"
@@ -106,7 +106,7 @@ class GroqClient(LLMClient):
                     temperature=0,
                     response_format={"type": "json_object"},
                     messages=[
-                        {"role": "system", "content": _SYSTEM_PROMPT},
+                        {"role": "system", "content": self._system_prompt},
                         {"role": "user", "content": prompt},
                     ],
                 )

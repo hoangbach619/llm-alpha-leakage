@@ -14,16 +14,7 @@ from pathlib import Path
 
 from openai import OpenAI
 
-from llm_leakage.clients.base import LLMClient, SignalResponse
-
-# Asking the model to fill a fixed schema makes parsing total rather than a
-# best-effort scrape of prose.
-_SYSTEM_PROMPT = (
-    "You are a quantitative equity analyst. Respond ONLY with a JSON object of "
-    'the form {"scores": {"TICKER": number, ...}} giving a conviction score for '
-    "each requested ticker, where a larger number means more bullish over the "
-    "stated forward horizon. Use the cross-sectional ranking; the scale is free."
-)
+from llm_leakage.clients.base import DEFAULT_SYSTEM_PROMPT, LLMClient, SignalResponse
 
 
 class GPT4oClient(LLMClient):
@@ -37,8 +28,13 @@ class GPT4oClient(LLMClient):
         # invalidate the pre/post split and the cached responses keyed to it.
         model_name: str = "gpt-4o-2024-08-06",
         api_key: str | None = None,
+        # Task instruction. Defaults to the ranking task (test 1); the recall
+        # probe (test 2) passes its own, which the cache key folds in so the two
+        # tasks never share a cache entry.
+        system_prompt: str = DEFAULT_SYSTEM_PROMPT,
     ) -> None:
         self._model_name = model_name
+        self._system_prompt = system_prompt
         self._cache_dir = Path(cache_dir)
         self._cache_dir.mkdir(parents=True, exist_ok=True)
 
@@ -62,6 +58,10 @@ class GPT4oClient(LLMClient):
     def model_name(self) -> str:
         return self._model_name
 
+    @property
+    def system_prompt(self) -> str:
+        return self._system_prompt
+
     def _cache_path(self, prompt: str) -> Path:
         return self._cache_dir / f"{self.cache_key(prompt)}.json"
 
@@ -79,7 +79,7 @@ class GPT4oClient(LLMClient):
             temperature=0,
             response_format={"type": "json_object"},
             messages=[
-                {"role": "system", "content": _SYSTEM_PROMPT},
+                {"role": "system", "content": self._system_prompt},
                 {"role": "user", "content": prompt},
             ],
         )
