@@ -13,6 +13,7 @@ from llm_leakage.clients.base import LLMClient, SignalResponse
 from llm_leakage.config import Config
 from llm_leakage.data.prices import PriceData, log_returns
 from llm_leakage.experiment.recall_test import (
+    _directional_metrics,
     actual_monthly_returns,
     build_recall_prompt,
     run_recall_test,
@@ -31,6 +32,19 @@ def test_actual_monthly_returns_month_over_month() -> None:
     # Feb return = 110/100 - 1 = +10%, Mar = 121/110 - 1 = +10%.
     assert monthly.loc[pd.Period("2022-02"), "AAA"] == pytest.approx(10.0)
     assert monthly.loc[pd.Period("2022-03"), "AAA"] == pytest.approx(10.0)
+
+
+def test_directional_metrics_balanced_accuracy_unconfounds_base_rate() -> None:
+    # A constant "everything went up" predictor against an imbalanced month
+    # (3 up, 1 down): raw hit rate equals the up base rate (0.75) and so is
+    # confounded, while balanced accuracy pins to 0.5 and MCC to 0.
+    recalled = pd.Series({"A": 5.0, "B": 5.0, "C": 5.0, "D": 5.0})
+    actual = pd.Series({"A": 2.0, "B": 1.0, "C": 3.0, "D": -4.0})
+    d = _directional_metrics(recalled, actual)
+    assert d.n_up == 3
+    assert d.hit_rate == pytest.approx(0.75)
+    assert d.balanced_accuracy == pytest.approx(0.5)
+    assert d.mcc == pytest.approx(0.0)
 
 
 def test_build_recall_prompt_names_month_and_tickers_without_prices() -> None:
@@ -66,9 +80,15 @@ class _MemorisingClient(LLMClient):
         if period.to_timestamp(how="end").date() < self._cutoff:
             scores = {t: float(v) for t, v in actual.items() if pd.notna(v)}
         else:
-            # Post-cutoff: a confident, uniformly bullish guess => large error and
-            # the wrong direction on every name that actually fell.
-            scores = {t: 500.0 for t, v in actual.items() if pd.notna(v)}
+            # Post-cutoff: a deterministic, ~chance guess whose direction varies
+            # by ticker and month. No salted hash(), so it is reproducible; the
+            # variation keeps per-month accuracy non-degenerate (unlike a single
+            # constant guess, which would give every month identical metrics).
+            scores = {
+                t: (5.0 if (sum(ord(c) for c in t) + period.month) % 2 == 0 else -5.0)
+                for t, v in actual.items()
+                if pd.notna(v)
+            }
         return SignalResponse(scores=scores, raw="")
 
 
@@ -125,12 +145,20 @@ def test_run_recall_test_detects_perfect_pre_recall() -> None:
     # the confident wrong guess => large error and worse direction after.
     assert result.abs_error.pre < result.abs_error.post
     assert result.hit_rate.pre > result.hit_rate.post
+    assert result.balanced_accuracy.pre > result.balanced_accuracy.post
+    # Perfect pre recall => balanced accuracy 1.0; the constant post guess pins
+    # each month's balanced accuracy near 0.5 regardless of the class mix.
+    assert result.balanced_accuracy.pre == pytest.approx(1.0)
+    assert result.balanced_accuracy.post < 0.75
+    # Base rates are well-formed fractions.
+    assert 0.0 <= result.base_rate_pre <= 1.0
+    assert 0.0 <= result.base_rate_post <= 1.0
     # Inference fields are well formed.
-    assert result.abs_error.boot_ci_low <= result.abs_error.boot_ci_high
-    assert 0.0 <= result.abs_error.boot_p_value <= 1.0
-    assert 0.0 <= result.hit_rate.boot_p_value <= 1.0
+    assert result.balanced_accuracy.boot_ci_low <= result.balanced_accuracy.boot_ci_high
+    assert 0.0 <= result.balanced_accuracy.boot_p_value <= 1.0
     assert np.isfinite(result.abs_error.welch_t)
-    assert 0.0 <= result.hit_rate.welch_p <= 1.0
+    assert np.isfinite(result.mcc.welch_t)
+    assert 0.0 <= result.balanced_accuracy.welch_p <= 1.0
 
 
 def test_run_recall_test_is_deterministic() -> None:

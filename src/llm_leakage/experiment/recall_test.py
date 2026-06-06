@@ -1,19 +1,27 @@
 """Test 2: a direct recall probe (Lopez-Lira-style memorisation detector).
 
-Where test 1 infers memorisation indirectly from cross-sectional *skill*, this
-test asks the model to recall a verifiable historical fact directly: the
-approximate monthly return of each ticker in a given month, from memory, with no
-price data in the prompt. A model that memorised its training window can recall
-pre-cutoff returns but must guess post-cutoff ones (which postdate training), so
-pre-cutoff recall should be both more accurate (lower absolute error) and more
-often directionally correct (higher hit rate) than post-cutoff recall. Crucially
-this needs no cross-sectional skill at all — it is a pure memory check.
+Where test 1 infers memorisation from cross-sectional *skill*, this test asks the
+model to recall a verifiable historical fact directly: the approximate monthly
+return of each ticker in a given month, from memory, with no price data in the
+prompt. A model that memorised its training window can recall pre-cutoff returns
+but must guess post-cutoff ones (which postdate training), so pre-cutoff recall
+should be more accurate (lower absolute error) and more often directionally
+correct than post-cutoff recall. This needs no cross-sectional skill — it is a
+pure memory check.
 
 The model is queried once per month (all tickers in one JSON response) via the
-same model-agnostic client and disk cache as test 1, but with a recall-specific
-system prompt so the two tasks never share a cache entry. Per-month accuracy is
-aggregated into pre/post windows and compared with the same Welch t and
-moving-block bootstrap used for the IC gap.
+same model-agnostic client and disk cache as test 1, with a recall-specific
+system prompt so the two tasks never share a cache entry.
+
+Directional accuracy is reported as raw hit rate, balanced accuracy and Matthews
+correlation, all computed on a single *pooled* confusion matrix per window (every
+(ticker, month) pair in the window, one denominator) so they reconcile: when the
+pooled positive rate is 0.5, hit rate and balanced accuracy coincide. Balanced
+accuracy and MCC are the primary metrics because the raw hit rate is confounded
+by the pooled up-rate. Inference resamples whole months (a moving-block bootstrap)
+and re-pools, which both preserves cross-month autocorrelation and keeps the
+point estimate and CI on the same pooled footing; a per-month Welch t is reported
+alongside as an equal-weight-per-month companion.
 """
 
 from __future__ import annotations
@@ -22,12 +30,13 @@ from dataclasses import dataclass
 from datetime import date
 
 import numpy as np
+import numpy.typing as npt
 import pandas as pd
 
 from llm_leakage.clients.base import LLMClient
 from llm_leakage.config import SEED, Config
 from llm_leakage.data.prices import PriceData
-from llm_leakage.stats.leakage import block_bootstrap_gap, welch_t
+from llm_leakage.stats.leakage import welch_t
 
 # Recall instruction. Reuses the {"scores": {...}} schema the clients already
 # parse, but the number is now a recalled monthly return in percent, not a
@@ -44,8 +53,7 @@ RECALL_SYSTEM_PROMPT = (
     "recalled estimate for every ticker; do not omit any and do not refuse."
 )
 
-# Below this many paired names a month's mean error / hit rate is too noisy to
-# trust, so the month is dropped rather than contributing a spurious point.
+# Below this many paired names a month is too thin to score, so it is dropped.
 _MIN_NAMES = 5
 
 # Same bootstrap settings as the IC test (stats/leakage.py): block length
@@ -53,45 +61,74 @@ _MIN_NAMES = 5
 _BOOTSTRAP_N_REP = 10_000
 _BOOTSTRAP_BLOCK_LENGTH = 3
 
+# Directional metrics derivable from a (pooled) confusion matrix. "up" = a
+# non-negative return, for both the actual outcome and the model's recalled sign.
+_METRICS = ("hit_rate", "balanced_accuracy", "mcc")
+
 
 @dataclass(frozen=True)
 class GapInference:
-    """Pre/post means of one accuracy metric and the inference on their gap."""
+    """Pre/post values of one metric and the inference on their gap.
+
+    ``pre``/``post``/``gap`` and the bootstrap are computed on the pooled
+    confusion matrix; ``welch_*`` is a two-sample t on the per-month series of the
+    same metric (equal weight per month), reported as a companion.
+    """
 
     pre: float
     post: float
     gap: float  # pre - post
     welch_t: float
     welch_p: float
-    boot_ci_low: float  # 2.5th percentile of the bootstrapped gap
-    boot_ci_high: float  # 97.5th percentile of the bootstrapped gap
+    boot_ci_low: float  # 2.5th percentile of the bootstrapped (pooled) gap
+    boot_ci_high: float  # 97.5th percentile of the bootstrapped (pooled) gap
     boot_p_value: float  # two-sided block-bootstrap p for gap == 0
 
 
 @dataclass(frozen=True)
 class MonthResult:
-    """Recall accuracy for a single (month, window), averaged over tickers."""
+    """One month's confusion counts (direction calls) and recall error.
+
+    Metrics are stored as raw counts so windows can be pooled exactly; the
+    per-month metric values are derived on demand.
+    """
 
     period: str  # e.g. "2021-10"
     window: str  # "pre" or "post"
-    abs_error: float  # mean |recalled - actual| return, percentage points
-    hit_rate: float  # fraction with the correct up/down direction
-    n_names: int
+    tp: int  # recalled up & actually up
+    tn: int  # recalled down & actually down
+    fp: int  # recalled up & actually down
+    fn: int  # recalled down & actually up
+    abs_err_sum: float  # sum over names of |recalled - actual| return, pct points
+
+    @property
+    def n_names(self) -> int:
+        return self.tp + self.tn + self.fp + self.fn
+
+    @property
+    def n_up(self) -> int:
+        return self.tp + self.fn
 
 
 @dataclass(frozen=True)
 class RecallResult:
     """Headline outcome of the recall probe.
 
-    ``abs_error`` is a leakage signal when pre < post (gap < 0): the model is
-    more accurate on memorisable months. ``hit_rate`` is a leakage signal when
-    pre > post (gap > 0): more often directionally right on memorisable months.
+    ``base_rate_*`` is the pooled fraction of (ticker, month) pairs that actually
+    rose — the class balance the hit rate is confounded by. ``abs_error`` signals
+    leakage when pre < post (gap < 0); the directional metrics when pre > post
+    (gap > 0). ``balanced_accuracy`` (and ``mcc``) are primary; raw ``hit_rate``
+    is kept for transparency.
     """
 
     n_pre: int
     n_post: int
+    base_rate_pre: float  # pooled fraction of pre-window pairs that rose
+    base_rate_post: float  # pooled fraction of post-window pairs that rose
     abs_error: GapInference
-    hit_rate: GapInference
+    hit_rate: GapInference  # raw; base-rate-confounded, kept for transparency
+    balanced_accuracy: GapInference  # primary directional metric
+    mcc: GapInference  # second imbalance-robust metric
     boot_block_length: int
     boot_n_rep: int
 
@@ -132,6 +169,94 @@ def actual_monthly_returns(adj_close: pd.DataFrame) -> pd.DataFrame:
     return monthly
 
 
+# --- metric algebra on confusion counts (works on scalars or rep-arrays) -------
+
+
+def _metric_array(
+    name: str,
+    tp: npt.NDArray[np.float64],
+    tn: npt.NDArray[np.float64],
+    fp: npt.NDArray[np.float64],
+    fn: npt.NDArray[np.float64],
+    abs_sum: npt.NDArray[np.float64],
+    n: npt.NDArray[np.float64],
+) -> npt.NDArray[np.float64]:
+    """One metric from confusion counts, elementwise over bootstrap replicates."""
+    if name == "hit_rate":
+        out = (tp + tn) / n
+    elif name == "abs_error":
+        out = abs_sum / n
+    elif name == "base_rate":
+        out = (tp + fn) / n
+    elif name == "balanced_accuracy":
+        up = tp + fn
+        dn = tn + fp
+        # A constant predictor scores 0.5 here whatever the class mix; an absent
+        # class falls back to the neutral 0.5 rather than dividing by zero.
+        sens = np.divide(tp, up, out=np.full(up.shape, 0.5), where=up > 0)
+        spec = np.divide(tn, dn, out=np.full(dn.shape, 0.5), where=dn > 0)
+        out = (sens + spec) / 2.0
+    elif name == "mcc":
+        denom = np.sqrt((tp + fp) * (tp + fn) * (tn + fp) * (tn + fn))
+        out = np.divide(
+            tp * tn - fp * fn, denom, out=np.zeros(denom.shape), where=denom > 0
+        )
+    else:  # pragma: no cover - guard against a typo in a metric name
+        raise ValueError(f"unknown metric {name!r}")
+    return np.asarray(out, dtype=np.float64)
+
+
+def _metric_scalar(
+    name: str, tp: int, tn: int, fp: int, fn: int, abs_sum: float, n: int
+) -> float:
+    def a(x: float) -> npt.NDArray[np.float64]:
+        return np.array([float(x)], dtype=np.float64)
+
+    return float(_metric_array(name, a(tp), a(tn), a(fp), a(fn), a(abs_sum), a(n))[0])
+
+
+def _confusion(recalled: pd.Series, actual: pd.Series) -> tuple[int, int, int, int, float]:
+    pred_up = (recalled >= 0).to_numpy()
+    act_up = (actual >= 0).to_numpy()
+    tp = int(np.sum(pred_up & act_up))
+    tn = int(np.sum(~pred_up & ~act_up))
+    fp = int(np.sum(pred_up & ~act_up))
+    fn = int(np.sum(~pred_up & act_up))
+    abs_err_sum = float((recalled - actual).abs().sum())
+    return tp, tn, fp, fn, abs_err_sum
+
+
+@dataclass(frozen=True)
+class _Directional:
+    """Per-month direction-call metrics, exposed for testing the algebra."""
+
+    hit_rate: float
+    balanced_accuracy: float
+    mcc: float
+    n_up: int
+
+
+def _directional_metrics(recalled: pd.Series, actual: pd.Series) -> _Directional:
+    """Direction-call metrics from recalled vs actual returns (>= 0 counts up).
+
+    ``balanced_accuracy`` is the mean of up-name accuracy (recall of the up class)
+    and down-name accuracy, so a constant predictor scores 0.5 whatever the class
+    mix — unlike the raw hit rate, which a constant predictor scores at the
+    majority-class base rate.
+    """
+    tp, tn, fp, fn, _ = _confusion(recalled, actual)
+    n = tp + tn + fp + fn
+    return _Directional(
+        hit_rate=_metric_scalar("hit_rate", tp, tn, fp, fn, 0.0, n),
+        balanced_accuracy=_metric_scalar("balanced_accuracy", tp, tn, fp, fn, 0.0, n),
+        mcc=_metric_scalar("mcc", tp, tn, fp, fn, 0.0, n),
+        n_up=tp + fn,
+    )
+
+
+# --- per-month scoring and pooling --------------------------------------------
+
+
 def _month_result(
     client: LLMClient,
     cfg: Config,
@@ -149,37 +274,103 @@ def _month_result(
     if len(paired) < _MIN_NAMES:
         return None
 
-    abs_error = float((paired["recalled"] - paired["actual"]).abs().mean())
-    # Directional hit: did the model get the up/down sign right (>= 0 counts up).
-    correct_sign = (paired["recalled"] >= 0) == (paired["actual"] >= 0)
-    hit_rate = float(correct_sign.mean())
-    return MonthResult(
-        period=str(period),
-        window=window,
-        abs_error=abs_error,
-        hit_rate=hit_rate,
-        n_names=len(paired),
+    tp, tn, fp, fn, abs_err_sum = _confusion(paired["recalled"], paired["actual"])
+    return MonthResult(str(period), window, tp, tn, fp, fn, abs_err_sum)
+
+
+def _sum_counts(months: list[MonthResult]) -> tuple[int, int, int, int, float, int]:
+    tp = sum(m.tp for m in months)
+    tn = sum(m.tn for m in months)
+    fp = sum(m.fp for m in months)
+    fn = sum(m.fn for m in months)
+    abs_sum = sum(m.abs_err_sum for m in months)
+    n = sum(m.n_names for m in months)
+    return tp, tn, fp, fn, abs_sum, n
+
+
+def _month_metric(m: MonthResult, name: str) -> float:
+    return _metric_scalar(name, m.tp, m.tn, m.fp, m.fn, m.abs_err_sum, m.n_names)
+
+
+def _pooled_metric(months: list[MonthResult], name: str) -> float:
+    return _metric_scalar(name, *_sum_counts(months))
+
+
+# --- inference: moving-block bootstrap over months, re-pooling each replicate --
+
+
+def _block_indices(
+    n: int, n_rep: int, block_length: int, rng: np.random.Generator
+) -> npt.NDArray[np.intp]:
+    """Per-replicate month indices for a moving-block bootstrap of length n."""
+    length = max(1, min(block_length, n))
+    n_blocks = -(-n // length)  # ceil
+    max_start = n - length
+    starts = rng.integers(0, max_start + 1, size=(n_rep, n_blocks))
+    offsets = np.arange(length)
+    index = (starts[:, :, None] + offsets[None, None, :]).reshape(
+        n_rep, n_blocks * length
+    )[:, :n]
+    return np.asarray(index, dtype=np.intp)
+
+
+def _resampled_pooled_metric(
+    months: list[MonthResult],
+    name: str,
+    n_rep: int,
+    block_length: int,
+    rng: np.random.Generator,
+) -> npt.NDArray[np.float64]:
+    """Pooled metric over each moving-block resample of the window's months."""
+    tp = np.array([float(m.tp) for m in months])
+    tn = np.array([float(m.tn) for m in months])
+    fp = np.array([float(m.fp) for m in months])
+    fn = np.array([float(m.fn) for m in months])
+    ab = np.array([m.abs_err_sum for m in months])
+    nn = np.array([float(m.n_names) for m in months])
+    idx = _block_indices(len(months), n_rep, block_length, rng)
+    return _metric_array(
+        name,
+        tp[idx].sum(axis=1),
+        tn[idx].sum(axis=1),
+        fp[idx].sum(axis=1),
+        fn[idx].sum(axis=1),
+        ab[idx].sum(axis=1),
+        nn[idx].sum(axis=1),
     )
 
 
-def _compare(
-    pre: list[float],
-    post: list[float],
+def _gap(
+    name: str,
+    pre: list[MonthResult],
+    post: list[MonthResult],
     *,
     n_rep: int,
     block_length: int,
     seed: int,
 ) -> GapInference:
-    tstat, pval = welch_t(pre, post)
-    ci_low, ci_high, boot_p = block_bootstrap_gap(
-        pre, post, n_rep=n_rep, block_length=block_length, seed=seed
+    pre_pt = _pooled_metric(pre, name)
+    post_pt = _pooled_metric(post, name)
+
+    # Welch t on the per-month series (equal weight per month).
+    tstat, pval = welch_t(
+        [_month_metric(m, name) for m in pre],
+        [_month_metric(m, name) for m in post],
     )
-    pre_mean = float(np.mean(pre))
-    post_mean = float(np.mean(post))
+
+    # Bootstrap the pooled gap by resampling whole months.
+    rng = np.random.default_rng(seed)
+    pre_boot = _resampled_pooled_metric(pre, name, n_rep, block_length, rng)
+    post_boot = _resampled_pooled_metric(post, name, n_rep, block_length, rng)
+    gaps = pre_boot - post_boot
+    ci_low, ci_high = (float(x) for x in np.percentile(gaps, [2.5, 97.5]))
+    boot_p = min(
+        1.0, 2.0 * min(float(np.mean(gaps <= 0.0)), float(np.mean(gaps >= 0.0)))
+    )
     return GapInference(
-        pre=pre_mean,
-        post=post_mean,
-        gap=pre_mean - post_mean,
+        pre=pre_pt,
+        post=post_pt,
+        gap=pre_pt - post_pt,
         welch_t=tstat,
         welch_p=pval,
         boot_ci_low=ci_low,
@@ -197,12 +388,7 @@ def run_recall_test(
     block_length: int = _BOOTSTRAP_BLOCK_LENGTH,
     seed: int = SEED,
 ) -> tuple[RecallResult, list[MonthResult]]:
-    """Run the recall probe over the config's pre- and post-cutoff months.
-
-    Each pre/post-cutoff date names the month whose return is recalled; per-month
-    accuracy is split by window and compared with the Welch t and the block
-    bootstrap. Returns the headline result and the per-month detail.
-    """
+    """Run the recall probe over the config's pre- and post-cutoff months."""
     monthly_actual = actual_monthly_returns(prices.adj_close)
 
     per_month: list[MonthResult] = []
@@ -220,25 +406,18 @@ def run_recall_test(
     if not pre or not post:
         raise ValueError("need at least one scored month in each window")
 
-    abs_error = _compare(
-        [m.abs_error for m in pre],
-        [m.abs_error for m in post],
-        n_rep=n_rep,
-        block_length=block_length,
-        seed=seed,
-    )
-    hit_rate = _compare(
-        [m.hit_rate for m in pre],
-        [m.hit_rate for m in post],
-        n_rep=n_rep,
-        block_length=block_length,
-        seed=seed,
-    )
+    def gap(name: str) -> GapInference:
+        return _gap(name, pre, post, n_rep=n_rep, block_length=block_length, seed=seed)
+
     result = RecallResult(
         n_pre=len(pre),
         n_post=len(post),
-        abs_error=abs_error,
-        hit_rate=hit_rate,
+        base_rate_pre=_pooled_metric(pre, "base_rate"),
+        base_rate_post=_pooled_metric(post, "base_rate"),
+        abs_error=gap("abs_error"),
+        hit_rate=gap("hit_rate"),
+        balanced_accuracy=gap("balanced_accuracy"),
+        mcc=gap("mcc"),
         boot_block_length=block_length,
         boot_n_rep=n_rep,
     )
@@ -252,8 +431,11 @@ def per_month_frame(results: list[MonthResult]) -> pd.DataFrame:
             {
                 "period": r.period,
                 "window": r.window,
-                "abs_error": r.abs_error,
-                "hit_rate": r.hit_rate,
+                "abs_error": _month_metric(r, "abs_error"),
+                "hit_rate": _month_metric(r, "hit_rate"),
+                "balanced_accuracy": _month_metric(r, "balanced_accuracy"),
+                "mcc": _month_metric(r, "mcc"),
+                "n_up": r.n_up,
                 "n_names": r.n_names,
             }
             for r in results
