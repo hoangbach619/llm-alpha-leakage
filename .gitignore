@@ -13,6 +13,11 @@ venv/
 .mypy_cache/
 .ipynb_checkpoints/
 
+# Quarto rendered output and build artefacts — regenerated from the .qmd source
+docs/methodology.html
+docs/methodology_files/
+.quarto/
+
 # Local secrets — never commit the OpenAI key
 .env
 
