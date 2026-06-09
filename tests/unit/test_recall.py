@@ -13,11 +13,22 @@ from llm_leakage.clients.base import LLMClient, SignalResponse
 from llm_leakage.config import Config
 from llm_leakage.data.prices import PriceData, log_returns
 from llm_leakage.experiment.recall_test import (
+    MonthResult,
     _directional_metrics,
     actual_monthly_returns,
     build_recall_prompt,
+    compare_windows,
+    metric_by_bucket,
+    permutation_pvalue,
     run_recall_test,
 )
+
+
+def _months(window: str, tp: int, tn: int, fp: int, fn: int, k: int) -> list[MonthResult]:
+    return [
+        MonthResult(f"2021-{i + 1:02d}", window, tp, tn, fp, fn, abs_err_sum=0.0)
+        for i in range(k)
+    ]
 
 _UNIVERSE = ("AAA", "BBB", "CCC", "DDD", "EEE", "FFF")
 
@@ -159,6 +170,52 @@ def test_run_recall_test_detects_perfect_pre_recall() -> None:
     assert np.isfinite(result.abs_error.welch_t)
     assert np.isfinite(result.mcc.welch_t)
     assert 0.0 <= result.balanced_accuracy.welch_p <= 1.0
+
+
+def test_permutation_pvalue_flags_a_real_gap_and_is_deterministic() -> None:
+    # Strong association pre (balanced ~0.88), chance post (balanced ~0.5): the
+    # large observed gap should sit in the permutation tail.
+    pre = _months("pre", tp=22, tn=22, fp=3, fn=3, k=6)
+    post = _months("post", tp=13, tn=12, fp=12, fn=13, k=6)
+    obs, p_one, p_two = permutation_pvalue(pre, post, n_perm=2000, seed=42)
+    assert obs > 0.3
+    assert p_one < 0.01
+    assert 0.0 <= p_two <= 1.0
+    # Same seed => identical p-values.
+    assert permutation_pvalue(pre, post, n_perm=2000, seed=42) == (obs, p_one, p_two)
+
+
+def test_permutation_pvalue_not_significant_without_a_gap() -> None:
+    # Identical confusion in both windows => zero observed gap => large p.
+    pre = _months("pre", tp=15, tn=15, fp=10, fn=10, k=6)
+    post = _months("post", tp=15, tn=15, fp=10, fn=10, k=6)
+    obs, _p_one, p_two = permutation_pvalue(pre, post, n_perm=2000, seed=42)
+    assert obs == pytest.approx(0.0)
+    assert p_two > 0.2
+
+
+def test_compare_windows_matches_pooled_gap() -> None:
+    a = _months("a", tp=22, tn=22, fp=3, fn=3, k=4)
+    b = _months("b", tp=13, tn=12, fp=12, fn=13, k=4)
+    g = compare_windows("balanced_accuracy", a, b, n_rep=500, seed=42)
+    assert g.gap == pytest.approx(g.pre - g.post)
+    assert g.pre > g.post
+    assert g.boot_ci_low <= g.boot_ci_high
+
+
+def test_metric_by_bucket_pools_by_year() -> None:
+    months = [
+        MonthResult("2021-01", "pre", 20, 20, 5, 5, 0.0),
+        MonthResult("2021-07", "pre", 20, 20, 5, 5, 0.0),
+        MonthResult("2022-03", "pre", 10, 10, 15, 15, 0.0),
+    ]
+    frame = metric_by_bucket(months, "balanced_accuracy", by="year")
+    assert list(frame["bucket"]) == ["2021", "2022"]
+    assert list(frame["n_months"]) == [2, 1]
+    assert list(frame["n_pairs"]) == [100, 50]
+    # 2021 buckets pool to balanced 0.8; 2022 to 0.4.
+    assert frame.loc[0, "balanced_accuracy"] == pytest.approx(0.8)
+    assert frame.loc[1, "balanced_accuracy"] == pytest.approx(0.4)
 
 
 def test_run_recall_test_is_deterministic() -> None:

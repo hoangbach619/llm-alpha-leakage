@@ -61,10 +61,6 @@ _MIN_NAMES = 5
 _BOOTSTRAP_N_REP = 10_000
 _BOOTSTRAP_BLOCK_LENGTH = 3
 
-# Directional metrics derivable from a (pooled) confusion matrix. "up" = a
-# non-negative return, for both the actual outcome and the model's recalled sign.
-_METRICS = ("hit_rate", "balanced_accuracy", "mcc")
-
 
 @dataclass(frozen=True)
 class GapInference:
@@ -340,15 +336,20 @@ def _resampled_pooled_metric(
     )
 
 
-def _gap(
+def compare_windows(
     name: str,
     pre: list[MonthResult],
     post: list[MonthResult],
     *,
-    n_rep: int,
-    block_length: int,
-    seed: int,
+    n_rep: int = _BOOTSTRAP_N_REP,
+    block_length: int = _BOOTSTRAP_BLOCK_LENGTH,
+    seed: int = SEED,
 ) -> GapInference:
+    """Pooled pre-vs-post gap for one metric, with Welch t and block bootstrap.
+
+    Usable for any two month-lists, not just the true pre/post split — the
+    placebo check passes two halves of the post window.
+    """
     pre_pt = _pooled_metric(pre, name)
     post_pt = _pooled_metric(post, name)
 
@@ -407,7 +408,9 @@ def run_recall_test(
         raise ValueError("need at least one scored month in each window")
 
     def gap(name: str) -> GapInference:
-        return _gap(name, pre, post, n_rep=n_rep, block_length=block_length, seed=seed)
+        return compare_windows(
+            name, pre, post, n_rep=n_rep, block_length=block_length, seed=seed
+        )
 
     result = RecallResult(
         n_pre=len(pre),
@@ -441,3 +444,88 @@ def per_month_frame(results: list[MonthResult]) -> pd.DataFrame:
             for r in results
         ]
     )
+
+
+# --- robustness checks --------------------------------------------------------
+
+
+def permutation_pvalue(
+    pre: list[MonthResult],
+    post: list[MonthResult],
+    name: str = "balanced_accuracy",
+    *,
+    n_perm: int = 10_000,
+    seed: int = SEED,
+) -> tuple[float, float, float]:
+    """Permutation null for the pooled pre-vs-post gap of a directional metric.
+
+    Within each window the (predicted direction, actual direction) pairing is
+    randomly permuted while the window's marginals — pair count, actual-up count
+    and predicted-up count — are held fixed. Under that null the model's
+    directions carry no information, so any pre/post gap is pipeline noise. With
+    the marginals fixed, a permutation is exactly a hypergeometric draw of TP, so
+    we sample TP directly rather than shuffling per-pair labels.
+
+    Returns ``(observed_gap, p_one_sided, p_two_sided)`` where one-sided is
+    P(gap* >= observed) — the relevant tail for the pre > post hypothesis.
+    """
+    observed = _pooled_metric(pre, name) - _pooled_metric(post, name)
+    rng = np.random.default_rng(seed)
+
+    def metric_under_null(months: list[MonthResult]) -> npt.NDArray[np.float64]:
+        tp_w, tn_w, fp_w, fn_w, _, n_w = _sum_counts(months)
+        actual_up = tp_w + fn_w  # fixed
+        pred_up = tp_w + fp_w  # fixed
+        tp = rng.hypergeometric(actual_up, n_w - actual_up, pred_up, size=n_perm).astype(
+            np.float64
+        )
+        fp = pred_up - tp
+        fn = actual_up - tp
+        tn = float(n_w) - tp - fp - fn
+        return _metric_array(
+            name, tp, tn, fp, fn, np.zeros(n_perm), np.full(n_perm, float(n_w))
+        )
+
+    perm_gap = metric_under_null(pre) - metric_under_null(post)
+    # +1 in numerator and denominator: the observed value is itself one outcome.
+    p_one = float((1 + np.sum(perm_gap >= observed)) / (n_perm + 1))
+    p_two = float((1 + np.sum(np.abs(perm_gap) >= abs(observed))) / (n_perm + 1))
+    return observed, p_one, p_two
+
+
+def metric_by_bucket(
+    results: list[MonthResult],
+    name: str = "balanced_accuracy",
+    *,
+    by: str = "year",
+) -> pd.DataFrame:
+    """Pool a metric into time buckets to see a step vs a gradual slope.
+
+    ``by`` is ``"year"`` or ``"half"`` (calendar half-years). Each bucket pools
+    its months' confusion counts, so the metric uses one denominator per bucket.
+    """
+    buckets: dict[str, list[MonthResult]] = {}
+    for m in results:
+        period = pd.Period(m.period, freq="M")
+        if by == "year":
+            label = str(period.year)
+        elif by == "half":
+            label = f"{period.year}-H{1 if period.month <= 6 else 2}"
+        else:  # pragma: no cover - guard against a typo
+            raise ValueError(f"unknown bucket {by!r}")
+        buckets.setdefault(label, []).append(m)
+
+    rows = []
+    for label in sorted(buckets):
+        months = buckets[label]
+        rows.append(
+            {
+                "bucket": label,
+                "window": months[0].window,
+                name: _pooled_metric(months, name),
+                "base_rate": _pooled_metric(months, "base_rate"),
+                "n_months": len(months),
+                "n_pairs": sum(m.n_names for m in months),
+            }
+        )
+    return pd.DataFrame(rows)
