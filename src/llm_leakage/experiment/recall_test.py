@@ -454,17 +454,29 @@ def permutation_pvalue(
     post: list[MonthResult],
     name: str = "balanced_accuracy",
     *,
+    scheme: str = "month",
     n_perm: int = 10_000,
     seed: int = SEED,
 ) -> tuple[float, float, float]:
     """Permutation null for the pooled pre-vs-post gap of a directional metric.
 
-    Within each window the (predicted direction, actual direction) pairing is
-    randomly permuted while the window's marginals — pair count, actual-up count
-    and predicted-up count — are held fixed. Under that null the model's
-    directions carry no information, so any pre/post gap is pipeline noise. With
-    the marginals fixed, a permutation is exactly a hypergeometric draw of TP, so
-    we sample TP directly rather than shuffling per-pair labels.
+    Under the null the model's recalled directions carry no information, so any
+    pre/post gap is pipeline noise. A permutation reassigns predicted directions
+    to actual outcomes; with the relevant marginals held fixed, a permutation is
+    exactly a hypergeometric draw of TP, so we sample TP directly rather than
+    shuffling per-pair labels.
+
+    ``scheme`` controls the resampling unit:
+
+    * ``"month"`` (default, clustering-aware): permute *within each month* — one
+      hypergeometric draw per month using that month's marginals, then pool. This
+      preserves the within-month cross-sectional correlation (all ~50 names in a
+      month share one market regime), so the null spread reflects the true
+      effective sample size of ~months, not ~pairs.
+    * ``"free"``: permute across all pairs in the window at once (one
+      hypergeometric on the pooled marginals). This treats the ~50 correlated
+      names within a month as independent, inflating the effective sample size
+      and producing an optimistically narrow null — its p-value is too small.
 
     Returns ``(observed_gap, p_one_sided, p_two_sided)`` where one-sided is
     P(gap* >= observed) — the relevant tail for the pre > post hypothesis.
@@ -473,17 +485,33 @@ def permutation_pvalue(
     rng = np.random.default_rng(seed)
 
     def metric_under_null(months: list[MonthResult]) -> npt.NDArray[np.float64]:
-        tp_w, tn_w, fp_w, fn_w, _, n_w = _sum_counts(months)
-        actual_up = tp_w + fn_w  # fixed
-        pred_up = tp_w + fp_w  # fixed
-        tp = rng.hypergeometric(actual_up, n_w - actual_up, pred_up, size=n_perm).astype(
-            np.float64
-        )
-        fp = pred_up - tp
-        fn = actual_up - tp
-        tn = float(n_w) - tp - fp - fn
+        if scheme == "month":
+            # One hypergeometric TP per month (own marginals), then pool the cells.
+            actual_up = np.array([m.n_up for m in months])
+            pred_up = np.array([m.tp + m.fp for m in months])
+            names = np.array([m.n_names for m in months])
+            draws = rng.hypergeometric(
+                actual_up, names - actual_up, pred_up, size=(n_perm, len(months))
+            )
+            tp = draws.sum(axis=1).astype(np.float64)
+            total_up = float(actual_up.sum())
+            total_pred = float(pred_up.sum())
+            total_n = float(names.sum())
+        elif scheme == "free":
+            tp_w, _tn, fp_w, fn_w, _, n_w = _sum_counts(months)
+            total_up = float(tp_w + fn_w)
+            total_pred = float(tp_w + fp_w)
+            total_n = float(n_w)
+            tp = rng.hypergeometric(
+                int(total_up), int(total_n - total_up), int(total_pred), size=n_perm
+            ).astype(np.float64)
+        else:
+            raise ValueError(f"unknown scheme {scheme!r}")
+        fp = total_pred - tp
+        fn = total_up - tp
+        tn = total_n - tp - fp - fn
         return _metric_array(
-            name, tp, tn, fp, fn, np.zeros(n_perm), np.full(n_perm, float(n_w))
+            name, tp, tn, fp, fn, np.zeros(n_perm), np.full(n_perm, total_n)
         )
 
     perm_gap = metric_under_null(pre) - metric_under_null(post)

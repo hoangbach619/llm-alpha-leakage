@@ -174,15 +174,28 @@ def test_run_recall_test_detects_perfect_pre_recall() -> None:
 
 def test_permutation_pvalue_flags_a_real_gap_and_is_deterministic() -> None:
     # Strong association pre (balanced ~0.88), chance post (balanced ~0.5): the
-    # large observed gap should sit in the permutation tail.
+    # large observed gap should sit in the permutation tail under both schemes.
     pre = _months("pre", tp=22, tn=22, fp=3, fn=3, k=6)
     post = _months("post", tp=13, tn=12, fp=12, fn=13, k=6)
-    obs, p_one, p_two = permutation_pvalue(pre, post, n_perm=2000, seed=42)
+    obs, p_one, p_two = permutation_pvalue(pre, post, n_perm=2000, seed=42)  # month
     assert obs > 0.3
     assert p_one < 0.01
     assert 0.0 <= p_two <= 1.0
     # Same seed => identical p-values.
     assert permutation_pvalue(pre, post, n_perm=2000, seed=42) == (obs, p_one, p_two)
+
+    obs_free, p_one_free, _ = permutation_pvalue(
+        pre, post, scheme="free", n_perm=2000, seed=42
+    )
+    assert obs_free == pytest.approx(obs)  # observed gap is scheme-independent
+    assert p_one_free < 0.01
+
+
+def test_permutation_pvalue_rejects_unknown_scheme() -> None:
+    pre = _months("pre", 20, 20, 5, 5, 3)
+    post = _months("post", 15, 15, 10, 10, 3)
+    with pytest.raises(ValueError, match="scheme"):
+        permutation_pvalue(pre, post, scheme="bogus", n_perm=10)
 
 
 def test_permutation_pvalue_not_significant_without_a_gap() -> None:
