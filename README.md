@@ -14,8 +14,13 @@ it cannot have seen. This benchmark quantifies the gap.
 
 ## Design
 
-The first test (`v1`) is an **in-window versus out-of-window** comparison built
-around the model's training cutoff:
+The benchmark runs two complementary tests against the same model, cache and
+pre-registered config.
+
+### Test 1 — in-window versus out-of-window IC
+
+An **in-window versus out-of-window** comparison built around the model's
+training cutoff:
 
 1. **Pre-registration.** The universe, the prediction dates, the forward horizon
    and the cutoff are locked in `configs/gpt4o.yaml` *before* any run, so the
@@ -39,6 +44,19 @@ from yfinance, the universe carries a per-ticker `available_from` mask to avoid
 survivorship bias, log returns come from `adj_close`, and **no backward filling**
 is ever applied.
 
+### Test 2 — direct recall probe (memorisation detector)
+
+Where test 1 infers memorisation from cross-sectional *skill*, the recall probe
+asks the model to recall a verifiable fact directly: the approximate monthly
+return of each ticker in a given month, from memory, with **no price data in the
+prompt**. A model that memorised its training window can recall pre-cutoff
+returns but must guess post-cutoff ones, so pre-cutoff recall should be more
+accurate and more often directionally correct. Directional accuracy is scored on
+a single pooled confusion matrix per window (**balanced accuracy** and **MCC** as
+the primary metrics, robust to the pooled up-rate), with inference by a
+month-level moving-block bootstrap and a clustering-aware permutation null. This
+needs no cross-sectional skill — it is a pure memory check.
+
 ### Reproducibility standards
 
 `SEED=42`, single-threaded (`n_jobs=1`), pinned dependencies, full type hints,
@@ -50,15 +68,16 @@ locally against the cached, pre-registered config.
 
 ```
 src/llm_leakage/
-  clients/      LLM interface — abstract LLMClient + GPT4oClient, GeminiClient (cached)
+  clients/      LLM interface — abstract LLMClient + GPT4oClient, GeminiClient, GroqClient (cached)
   data/         point-in-time universe + price/return loading
-  experiment/   prompt -> signal -> per-date IC -> pre/post test
+  experiment/   prompt -> signal -> per-date IC -> pre/post test (test 1); recall probe (test 2)
   stats/        information coefficient and the leakage statistic
   config.py     frozen, validated pre-registration loaded from YAML
 configs/gpt4o.yaml    locked GPT-4o run config (cutoff Oct 2023)
-configs/gemini.yaml   locked Gemini 2.5 Pro run config (cutoff Jan 2025)
+configs/gemini.yaml   locked Gemini 2.5 Flash run config (cutoff Jan 2025)
+configs/groq.yaml     locked Llama 3.3 70B run config (cutoff Dec 2023, served by Groq)
 tests/unit, tests/integration
-docs/methodology/    (empty for now)
+docs/methodology.qmd   Quarto methodology writeup (renders to HTML; references.bib alongside)
 notebooks/run_slice.ipynb   end-to-end slice on a short, cheap date range
 ```
 
@@ -66,16 +85,24 @@ notebooks/run_slice.ipynb   end-to-end slice on a short, cheap date range
 
 ```bash
 pip install -e ".[dev]"
-export OPENAI_API_KEY=...        # only needed for live runs
+cp .env.example .env             # then fill in the key(s) you need for live runs
+# OPENAI_API_KEY (GPT-4o), GOOGLE_API_KEY (Gemini), GROQ_API_KEY (Llama 3.3)
 pytest tests/unit                # deterministic core, no network
 jupyter lab notebooks/run_slice.ipynb   # first live slice (small + cached)
 ```
 
-## Status — v1
+## Status
 
-This is **v1**: the in-window versus out-of-window test only. Three further
-tests are planned to corroborate or rule out alternative explanations for any
-observed gap:
+Two tests are implemented and run across three pinned subjects (GPT-4o, Gemini
+2.5 Flash, Llama 3.3 70B):
+
+- **Test 1 — in-window vs out-of-window IC.** Done.
+- **Test 2 — direct recall probe.** Done, with a pooled confusion matrix,
+  balanced accuracy / MCC, a moving-block bootstrap and a clustering-aware
+  permutation null.
+
+Further tests are planned to corroborate or rule out alternative explanations
+for any observed gap:
 
 - **Fake-cutoff (placebo).** Re-run the split at cutoffs where no real
   knowledge boundary exists. A genuine leakage effect should vanish; a spurious
@@ -83,6 +110,3 @@ observed gap:
 - **Counterfactual perturbation.** Perturb identifying details in the prompt
   (e.g. anonymise or relabel tickers). Memorised skill should collapse under
   perturbation while real reasoning should degrade gracefully.
-- **Membership inference.** Directly test whether specific historical price
-  sequences were in the training set, providing a leakage estimate independent
-  of the return-prediction task.
