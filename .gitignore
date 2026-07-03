@@ -13,6 +13,10 @@ venv/
 .mypy_cache/
 .ipynb_checkpoints/
 
+# OS / editor junk
+.DS_Store
+.Rhistory
+
 # Quarto rendered output and build artefacts — regenerated from the .qmd source
 docs/methodology.html
 docs/methodology_files/
