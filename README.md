@@ -15,7 +15,9 @@ it cannot have seen. This benchmark quantifies the gap.
 ## Design
 
 The benchmark runs two complementary tests against the same model, cache and
-pre-registered config.
+pre-registered config. The full specification, results and statistical controls
+are in [`docs/methodology.qmd`](docs/methodology.qmd), which is the authority
+for every quantitative claim; nothing below restates a number from it.
 
 ### Test 1 — in-window versus out-of-window IC
 
@@ -23,21 +25,25 @@ An **in-window versus out-of-window** comparison built around the model's
 training cutoff:
 
 1. **Pre-registration.** The universe, the prediction dates, the forward horizon
-   and the cutoff are locked in `configs/gpt4o.yaml` *before* any run, so the
-   result cannot be fit after the fact.
+   and the cutoff are locked in a per-subject `configs/<model>.yaml` *before*
+   any run, so the result cannot be fit after the fact. The registered run
+   reported in the methodology doc is `configs/groq.yaml` (Llama 3.3 70B).
 2. **Signal.** At each pre-registered date the model is asked, at temperature 0,
-   for a cross-sectional directional ranking of a fixed universe of 25 liquid US
+   for a cross-sectional directional ranking of a fixed universe of 50 liquid US
    large caps. Every response is cached to disk keyed by a hash of
-   `(model, prompt)`, so runs are reproducible and never re-billed.
+   `(model, prompt)` — plus the task instruction when it differs from the
+   default — so runs are reproducible and never re-billed.
 3. **Scoring.** Each date's signal is scored against the realised forward log
    return with an **information coefficient** (cross-sectional Spearman rank
    correlation).
 4. **Split.** Per-date ICs are aggregated separately over **pre-cutoff** dates
    (memorisation possible) and **post-cutoff** dates (genuine out-of-sample),
-   with an ambiguous buffer window around the cutoff excluded.
-5. **Leakage statistic.** We report `IC_pre`, `IC_post`, and a **Welch
-   t-statistic** on their difference. A large positive `IC_pre − IC_post` is the
-   memorisation signal.
+   with an ambiguous 90-day buffer window on each side of the cutoff excluded.
+5. **Leakage statistic.** We report `IC_pre`, `IC_post` and their gap. The
+   primary significance on the gap is a **moving-block bootstrap** over dates
+   (block length 3, 10,000 replicates, seed 42); a **Welch t-statistic** is
+   reported alongside as an equal-weight-per-date companion. A large positive
+   `IC_pre − IC_post` is the memorisation signal.
 
 Data hygiene is part of the design: prices are point-in-time adjusted closes
 from yfinance, the universe carries a per-ticker `available_from` mask to avoid
@@ -54,15 +60,17 @@ returns but must guess post-cutoff ones, so pre-cutoff recall should be more
 accurate and more often directionally correct. Directional accuracy is scored on
 a single pooled confusion matrix per window (**balanced accuracy** and **MCC** as
 the primary metrics, robust to the pooled up-rate), with inference by a
-month-level moving-block bootstrap and a clustering-aware permutation null. This
-needs no cross-sectional skill — it is a pure memory check.
+month-level moving-block bootstrap and a clustering-aware (within-month)
+permutation null. This needs no cross-sectional skill — it is a pure memory
+check.
 
 ### Reproducibility standards
 
-`SEED=42`, single-threaded (`n_jobs=1`), pinned dependencies, full type hints,
-and both response and price caches on disk. The deterministic core (stats,
-config, mocked client) is exercised in CI on GitHub Actions; live slices run
-locally against the cached, pre-registered config.
+`SEED=42`, single-threaded (`n_jobs=1`, set in `src/llm_leakage/config.py`),
+pinned dependencies, full type hints, and both response and price caches on
+disk. The deterministic core (stats, config, mocked client) is exercised in CI
+on GitHub Actions; live slices run locally against the cached, pre-registered
+config.
 
 ## Layout
 
@@ -73,9 +81,9 @@ src/llm_leakage/
   experiment/   prompt -> signal -> per-date IC -> pre/post test (test 1); recall probe (test 2)
   stats/        information coefficient and the leakage statistic
   config.py     frozen, validated pre-registration loaded from YAML
-configs/gpt4o.yaml    locked GPT-4o run config (cutoff Oct 2023)
-configs/gemini.yaml   locked Gemini 2.5 Flash run config (cutoff Jan 2025)
-configs/groq.yaml     locked Llama 3.3 70B run config (cutoff Dec 2023, served by Groq)
+configs/groq.yaml     locked Llama 3.3 70B run config (cutoff Dec 2023, served by Groq) — the reported subject
+configs/gpt4o.yaml    locked GPT-4o config (cutoff Oct 2023) — registered, not yet run
+configs/gemini.yaml   locked Gemini 2.5 Flash config (cutoff Jan 2025) — registered, partial exploratory slice only
 tests/unit, tests/integration
 docs/methodology.qmd   Quarto methodology writeup (renders to HTML; references.bib alongside)
 notebooks/run_slice.ipynb   end-to-end slice on a short, cheap date range
@@ -93,20 +101,43 @@ jupyter lab notebooks/run_slice.ipynb   # first live slice (small + cached)
 
 ## Status
 
-Two tests are implemented and run across three pinned subjects (GPT-4o, Gemini
-2.5 Flash, Llama 3.3 70B):
+**The reported, statistically hardened finding covers one subject: Llama 3.3
+70B (`llama-3.3-70b-versatile`, served by Groq).** Both tests have completed
+full runs for this subject, and every response is cached, so the result
+reproduces offline from the repository without an API key. See
+[`docs/methodology.qmd`](docs/methodology.qmd) for the exact figures, inference
+and controls; in brief:
 
-- **Test 1 — in-window vs out-of-window IC.** Done.
-- **Test 2 — direct recall probe.** Done, with a pooled confusion matrix,
-  balanced accuracy / MCC, a moving-block bootstrap and a clustering-aware
-  permutation null.
+- **Test 1 — in-window vs out-of-window IC.** Null. The model shows no
+  cross-sectional ranking skill on either side of its cutoff, so the indirect
+  probe has nothing to detect.
+- **Test 2 — direct recall probe.** A directional memorisation gap. Pre-cutoff
+  balanced accuracy on the sign of monthly returns is above chance and
+  post-cutoff balanced accuracy sits at chance; the gap is significant under
+  the month-level moving-block bootstrap and the clustering-aware within-month
+  permutation null, though not under the equal-weight-per-month Welch t.
+  Magnitude recall shows no gap — the memory is coarse, sign-only.
+- **Controls (done, reported in the methodology doc).** Class-balance check on
+  the pooled base rate; within-month vs free permutation comparison; a placebo
+  cutoff placed inside the post window (no gap across a boundary the model
+  never had); and a by-year trajectory showing a step at the cutoff rather
+  than a smooth "older is easier" slope.
 
-Further tests are planned to corroborate or rule out alternative explanations
-for any observed gap:
+**No results are claimed for any other model.** `configs/gpt4o.yaml` and
+`configs/gemini.yaml` are locked pre-registrations for future subjects:
+GPT-4o has not been run under its registered config, and Gemini 2.5 Flash has
+only a partial, exploratory test-1 slice (9 of 36 registered dates, cached in
+the repo) — exploratory means unscored, unreported and carrying no claim.
 
-- **Fake-cutoff (placebo).** Re-run the split at cutoffs where no real
-  knowledge boundary exists. A genuine leakage effect should vanish; a spurious
-  pre/post difference driven by regime change would persist.
-- **Counterfactual perturbation.** Perturb identifying details in the prompt
-  (e.g. anonymise or relabel tickers). Memorised skill should collapse under
-  perturbation while real reasoning should degrade gracefully.
+Planned next steps, to corroborate or rule out alternative explanations:
+
+- **Cutoff-alignment placebo sweep.** Sweep candidate cutoffs monthly across
+  the sample and recompute the pre/post gap at each; the discontinuity should
+  appear only at the model's true cutoff. (The single placebo split inside the
+  post window is already done.)
+- **Counterfactual perturbation (entity masking).** Re-run a pre-cutoff
+  subsample with tickers and company names anonymised. Memorised skill should
+  collapse toward chance while real reasoning should degrade gracefully.
+- **Multi-model extension.** Run the identical protocol on further open-weight
+  models with documented training cutoffs, deriving each model's pre/post
+  windows from its own cutoff.
