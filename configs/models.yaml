@@ -1,0 +1,65 @@
+# Model registry: every subject of the benchmark, with the provenance of its
+# training cutoff. Loaded and validated by llm_leakage/registry.py.
+#
+# A model enters this registry only if it satisfies the selection criteria in
+# docs/model_selection.md: open weights, >=27B parameters, a training-data
+# cutoff documented in a PRIMARY source (model card or technical report, URL
+# recorded here), and availability through a configured provider.
+#
+# The per-subject evaluation windows are NOT stored here — they are derived
+# from each model's documented cutoff by scripts/make_model_config.py and
+# frozen into configs/<key>.yaml as a pre-registration.
+
+models:
+  llama-3.3-70b-versatile:
+    provider: groq
+    model_id: llama-3.3-70b-versatile
+    parameters_b: 70
+    licence: Llama 3.3 Community License
+    training_cutoff: "2023-12-31"
+    cutoff_source: "https://github.com/meta-llama/llama-models/blob/main/models/llama3_3/MODEL_CARD.md"
+    cutoff_quote: "Data Freshness: The pretraining data has a cutoff of December 2023."
+    # Served on Groq's free tier; the registered run is fully cached, so a
+    # regeneration costs nothing and no projection is needed.
+    usd_per_mtok_in: 0.0
+    usd_per_mtok_out: 0.0
+    notes: >-
+      The registered subject of the methodology writeup. Window config is
+      configs/groq.yaml (predates the <key>.yaml naming; pass --config
+      explicitly). We take the end of the documented cutoff month,
+      2023-12-31, as the boundary.
+
+  gpt-oss-120b:
+    provider: groq
+    model_id: openai/gpt-oss-120b
+    parameters_b: 116.8
+    licence: Apache 2.0
+    training_cutoff: "2024-06-30"
+    cutoff_source: "https://cdn.openai.com/pdf/419b6906-9da6-406c-a19d-1bb078ac7637/oai_gpt-oss_model_card.pdf"
+    cutoff_quote: "Our model has a knowledge cutoff of June 2024."
+    # Groq paid-tier prices for projection; the free tier (GROQ_API_KEY already
+    # configured) covers a full pass at USD 0.
+    usd_per_mtok_in: 0.15
+    usd_per_mtok_out: 0.60
+    notes: >-
+      Primary extension subject (see docs/model_selection.md). MoE with 5.1B
+      active parameters; independent of the Llama lineage. The model card
+      states the cutoff inside the Pretraining/Data section, so it is a
+      pretraining-data boundary; OpenAI platform docs pin it to 2024-06-01,
+      we conservatively take the end of the stated month.
+
+  llama-4-scout:
+    provider: together
+    model_id: meta-llama/Llama-4-Scout-17B-16E-Instruct
+    parameters_b: 109
+    licence: Llama 4 Community License
+    training_cutoff: "2024-08-31"
+    cutoff_source: "https://github.com/meta-llama/llama-models/blob/main/models/llama4/MODEL_CARD.md"
+    cutoff_quote: "The pretraining data has a cutoff of August 2024."
+    usd_per_mtok_in: 0.18
+    usd_per_mtok_out: 0.59
+    notes: >-
+      Second extension subject (see docs/model_selection.md). Served via
+      Together, not Groq (Groq route deprecated, shutdown 2026-07-17). Meta
+      lineage shared with the registered subject is a documented caveat; MoE
+      with 17B active parameters.

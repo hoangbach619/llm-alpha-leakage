@@ -51,7 +51,7 @@ markers = [
 [tool.mypy]
 python_version = "3.11"
 strict = true
-files = ["src"]
+files = ["src", "scripts"]
 
 # These libraries ship no type information. We keep strict checking on our own
 # code and only waive the missing-stub errors at their import boundary.

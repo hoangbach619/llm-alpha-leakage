@@ -103,8 +103,9 @@ jupyter lab notebooks/run_slice.ipynb   # first live slice (small + cached)
 
 **The reported, statistically hardened finding covers one subject: Llama 3.3
 70B (`llama-3.3-70b-versatile`, served by Groq).** Both tests have completed
-full runs for this subject, and every response is cached, so the result
-reproduces offline from the repository without an API key. See
+full runs for this subject, and every response is cached on disk (the cache
+itself is not tracked in git; a rerun on Groq's free tier regenerates it at no
+cost). See
 [`docs/methodology.qmd`](docs/methodology.qmd) for the exact figures, inference
 and controls; in brief:
 
