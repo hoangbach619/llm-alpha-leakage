@@ -253,6 +253,22 @@ def _directional_metrics(recalled: pd.Series, actual: pd.Series) -> _Directional
 # --- per-month scoring and pooling --------------------------------------------
 
 
+def score_month(
+    recalled: pd.Series, actual: pd.Series, period: str, window: str
+) -> MonthResult | None:
+    """Confusion counts for one month from recalled vs actual returns.
+
+    Public so variants of the probe (e.g. the entity-masked rerun) score their
+    months through the identical pairing, minimum-names and confusion logic.
+    Returns None when fewer than the minimum names pair up.
+    """
+    paired = pd.concat({"recalled": recalled, "actual": actual}, axis=1).dropna()
+    if len(paired) < _MIN_NAMES:
+        return None
+    tp, tn, fp, fn, abs_err_sum = _confusion(paired["recalled"], paired["actual"])
+    return MonthResult(period, window, tp, tn, fp, fn, abs_err_sum)
+
+
 def _month_result(
     client: LLMClient,
     cfg: Config,
@@ -265,13 +281,7 @@ def _month_result(
         return None
     actual = monthly_actual.loc[period].dropna()
     recalled = recalled_returns(client, as_of.year, as_of.month, cfg.universe)
-
-    paired = pd.concat({"recalled": recalled, "actual": actual}, axis=1).dropna()
-    if len(paired) < _MIN_NAMES:
-        return None
-
-    tp, tn, fp, fn, abs_err_sum = _confusion(paired["recalled"], paired["actual"])
-    return MonthResult(str(period), window, tp, tn, fp, fn, abs_err_sum)
+    return score_month(recalled, actual, str(period), window)
 
 
 def _sum_counts(months: list[MonthResult]) -> tuple[int, int, int, int, float, int]:
@@ -334,6 +344,27 @@ def _resampled_pooled_metric(
         ab[idx].sum(axis=1),
         nn[idx].sum(axis=1),
     )
+
+
+def bootstrap_pooled_ci(
+    months: list[MonthResult],
+    name: str,
+    *,
+    n_rep: int = _BOOTSTRAP_N_REP,
+    block_length: int = _BOOTSTRAP_BLOCK_LENGTH,
+    seed: int = SEED,
+) -> tuple[float, float, float]:
+    """Pooled metric for one window with a moving-block bootstrap 95% CI.
+
+    Returns ``(point, ci_low, ci_high)``. Used where a single window is read
+    against an absolute benchmark (e.g. masked recall against chance at 0.5)
+    rather than against a second window.
+    """
+    point = _pooled_metric(months, name)
+    rng = np.random.default_rng(seed)
+    boot = _resampled_pooled_metric(months, name, n_rep, block_length, rng)
+    ci_low, ci_high = (float(x) for x in np.percentile(boot, [2.5, 97.5]))
+    return point, ci_low, ci_high
 
 
 def compare_windows(
