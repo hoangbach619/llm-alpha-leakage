@@ -42,6 +42,7 @@ tends to compress outside the training window.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import pairwise
 
 import numpy as np
 import numpy.typing as npt
@@ -53,6 +54,7 @@ from llm_leakage.stats.permutation import N_PERMUTATIONS, permutation_p_value
 # A changepoint needs enough months either side to mean anything; segments
 # shorter than this are not considered as split points.
 _MIN_SEGMENT = 4
+
 
 @dataclass(frozen=True)
 class CollapseResult:
@@ -133,7 +135,7 @@ def lag1_autocorrelation(frame: pd.DataFrame, model_key: str) -> pd.DataFrame:
 
     rows: list[dict[str, object]] = []
     periods = list(ranked.index)
-    for prev, cur in zip(periods, periods[1:]):
+    for prev, cur in pairwise(periods):
         paired = pd.concat(
             {"a": ranked.loc[prev], "b": ranked.loc[cur]}, axis=1
         ).dropna()
@@ -208,8 +210,12 @@ def repetition_by_segment(frame: pd.DataFrame, model_key: str) -> pd.DataFrame:
         ).rank(axis=1)
         if len(ranked) < 2:
             rows.append(
-                {"model_key": model_key, "segment": str(segment),
-                 "n_months": int(len(ranked)), "repetition": float("nan")}
+                {
+                    "model_key": model_key,
+                    "segment": str(segment),
+                    "n_months": int(len(ranked)),
+                    "repetition": float("nan"),
+                }
             )
             continue
         corr = ranked.T.corr(method="pearson").to_numpy()
@@ -312,7 +318,9 @@ def estimate_cutoff(
     # month that still looked retrieved is the one before it.
     estimated = pd.Period(ac.loc[idx - 1, "period"], freq="M")
     error = (
-        int((estimated - documented_cutoff).n) if documented_cutoff is not None else None
+        int((estimated - documented_cutoff).n)
+        if documented_cutoff is not None
+        else None
     )
     return CutoffEstimate(
         model_key=model_key,

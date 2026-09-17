@@ -89,6 +89,7 @@ seed: {donor.seed}
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Derive a v1 window config from a registered model's documented cutoff."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-key", required=True)
     parser.add_argument("--registry", type=Path, default=None)

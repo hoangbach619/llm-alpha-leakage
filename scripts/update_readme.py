@@ -41,19 +41,25 @@ def _pct(value: object) -> str:
 
 
 def _subjects() -> list[dict[str, Any]]:
-    return [json.loads(p.read_text()) for p in sorted(RESULTS.glob("*.json")) if p.name != "did.json"]
+    return [
+        json.loads(p.read_text())
+        for p in sorted(RESULTS.glob("*.json"))
+        if p.name != "did.json"
+    ]
 
 
 def _leakage_table(subjects: list[dict[str, Any]]) -> str:
     head = (
-        "| Subject | Cutoff | IC pre | IC post | Gap | Bootstrap p | Months (pre/post) |\n"
+        "| Subject | Cutoff | IC pre | IC post | Gap | Bootstrap p | "
+        "Months (pre/post) |\n"
         "|---|---|---:|---:|---:|---:|---:|\n"
     )
     rows = []
     for s in subjects:
         ic = s["ic"].get("xs", {})
         rows.append(
-            f"| `{s['model_key']}` | {s['documented_cutoff']} | {_f(ic.get('ic_pre'))} | "
+            f"| `{s['model_key']}` | {s['documented_cutoff']} | "
+            f"{_f(ic.get('ic_pre'))} | "
             f"{_f(ic.get('ic_post'))} | {_f(ic.get('gap'))} | "
             f"{_f(ic.get('boot_p_value'), P_SPEC)} | "
             f"{ic.get('n_pre_months', 0)}/{ic.get('n_post_months', 0)} |"
@@ -75,16 +81,13 @@ def _backtest_table(subjects: list[dict[str, Any]]) -> str:
             if not side or not side.get("n_months"):
                 continue
             null = nulls.get(window)
-            null_txt = (
-                f"p = {_f(null['p_value'], P_SPEC)}"
-                if null
-                else "—"
-            )
+            null_txt = f"p = {_f(null['p_value'], P_SPEC)}" if null else "—"
             rows.append(
                 f"| `{s['model_key']}` | {window} | {side['n_months']} | "
                 f"{_f(side['mean_monthly_pct'], '+.2f')}% | "
                 f"{_f(side['ann_return_pct'], '+.1f')}% | "
-                f"**{_f(side['sharpe'], '+.2f')}** | {_f(side['max_drawdown_pct'], '.1f')}% | "
+                f"**{_f(side['sharpe'], '+.2f')}** | "
+                f"{_f(side['max_drawdown_pct'], '.1f')}% | "
                 f"{null_txt} |"
             )
     return head + "\n".join(rows)
@@ -92,8 +95,10 @@ def _backtest_table(subjects: list[dict[str, Any]]) -> str:
 
 def _detector_table(subjects: list[dict[str, Any]]) -> str:
     head = (
-        "| Subject | Template similarity pre | post | Refusal rate pre | buffer | post | "
-        "Cutoff located from responses | Documented |\n|---|---:|---:|---:|---:|---:|---|---|\n"
+        "| Subject | Template similarity pre | post | "
+        "Refusal rate pre | buffer | post | "
+        "Cutoff located from responses | Documented |\n"
+        "|---|---:|---:|---:|---:|---:|---|---|\n"
     )
     rows = []
     for s in subjects:
@@ -137,7 +142,8 @@ def _segment_table(subjects: list[dict[str, Any]]) -> str:
     for s in subjects:
         if not s.get("segmented"):
             rows.append(
-                f"| `{s['model_key']}` | _not segmented_ | n/a | n/a | n/a | n/a | n/a | "
+                f"| `{s['model_key']}` | _not segmented_ | "
+                "n/a | n/a | n/a | n/a | n/a | "
                 "no significant behavioural changepoint |"
             )
             continue
@@ -156,7 +162,8 @@ def _segment_table(subjects: list[dict[str, Any]]) -> str:
 
 def _level_call_table(subjects: list[dict[str, Any]]) -> str:
     head = (
-        "| Subject | Level-call accuracy pre | post | Gap | Cross-sectional IC pre | post |\n"
+        "| Subject | Level-call accuracy pre | post | Gap | "
+        "Cross-sectional IC pre | post |\n"
         "|---|---:|---:|---:|---:|---:|\n"
     )
     rows = []
@@ -194,7 +201,9 @@ def _did_block() -> str:
         return "_No cross-model artefact; run `scripts/analyse.py`._"
     did = json.loads(path.read_text())
     lines = [
-        f"Subjects with a panel: {', '.join(f'`{k}` ({v})' for k, v in sorted(did['subjects'].items()))}.",
+        "Subjects with a panel: "
+        + ", ".join(f"`{k}` ({v})" for k, v in sorted(did["subjects"].items()))
+        + ".",
         f"Distinct documented cutoffs: **{did['n_distinct_cutoffs']}**.",
         "",
     ]
@@ -204,24 +213,29 @@ def _did_block() -> str:
             continue
         if v.get("identified") is False:
             lines.append(
-                f"- `{outcome}`: **not identified** — {v['n_identifying_months']} identifying months."
+                f"- `{outcome}`: **not identified**, "
+                f"{v['n_identifying_months']} identifying months."
             )
         else:
             lines.append(
                 f"- `{outcome}`: beta = {_f(v.get('beta'))}, month-clustered SE "
-                f"{_f(v.get('se_cluster'), '.4f')}, identified off {v.get('n_months')} months."
+                f"{_f(v.get('se_cluster'), '.4f')}, "
+                f"identified off {v.get('n_months')} months."
             )
     return "\n".join(lines)
 
 
 def main() -> int:
+    """Rewrite the generated results block in README.md from results/v2/."""
     subjects = _subjects()
     block = "\n\n".join(
         [
             START,
-            "#### Cross-sectional leakage (the headline statistic)\n\n" + _leakage_table(subjects),
+            "#### Cross-sectional leakage (the headline statistic)\n\n"
+            + _leakage_table(subjects),
             "#### The same signal as a backtest\n\n" + _backtest_table(subjects),
-            "#### Label-free detectors (no returns used)\n\n" + _detector_table(subjects),
+            "#### Label-free detectors (no returns used)\n\n"
+            + _detector_table(subjects),
             (
                 "#### Level call against cross-section\n\n"
                 "The month-level direction call barely moves across the cutoff; the "

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -49,7 +50,7 @@ def test_windows_are_monthly_and_ordered() -> None:
     for series in (pre, post):
         assert list(series) == sorted(series)
         months = [d.year * 12 + d.month for d in series]
-        assert all(b - a == 1 for a, b in zip(months, months[1:]))
+        assert all(b - a == 1 for a, b in pairwise(months))
 
 
 def test_post_end_is_inclusive_bound() -> None:

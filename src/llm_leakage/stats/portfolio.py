@@ -117,7 +117,11 @@ def backtest(
     n = int(len(returns))
     mean = float(returns.mean()) if n else float("nan")
     vol = float(returns.std(ddof=1)) if n > 1 else float("nan")
-    sharpe = float(mean / vol * np.sqrt(_MONTHS_PER_YEAR)) if vol and vol > 0 else float("nan")
+    sharpe = (
+        float(mean / vol * np.sqrt(_MONTHS_PER_YEAR))
+        if vol and vol > 0
+        else float("nan")
+    )
 
     # Lo (2002): under iid returns, SE(SR_monthly) = sqrt((1 + SR^2/2) / n).
     # Annualising multiplies both the estimate and its SE by sqrt(12).

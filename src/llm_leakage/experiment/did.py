@@ -55,6 +55,7 @@ model against the market.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import pairwise
 
 import numpy as np
 import numpy.typing as npt
@@ -63,6 +64,7 @@ from scipy import stats as _st
 
 from llm_leakage.config import SEED
 from llm_leakage.stats.permutation import N_PERMUTATIONS, permutation_p_value
+
 
 @dataclass(frozen=True)
 class DiDResult:
@@ -83,7 +85,6 @@ class DiDResult:
 
 
 def build_did_frame(
-    panel: pd.DataFrame,
     outcome_by_model_month: pd.DataFrame,
     outcome_col: str,
     identifying_only: bool = True,
@@ -136,7 +137,9 @@ def _design(frame: pd.DataFrame) -> tuple[npt.NDArray[np.float64], list[str]]:
     return X.to_numpy(dtype=np.float64), list(X.columns)
 
 
-def _ols(X: npt.NDArray[np.float64], y: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+def _ols(
+    X: npt.NDArray[np.float64], y: npt.NDArray[np.float64]
+) -> npt.NDArray[np.float64]:
     return np.asarray(np.linalg.lstsq(X, y, rcond=None)[0], dtype=np.float64)
 
 
@@ -213,7 +216,9 @@ def did_estimate(frame: pd.DataFrame, outcome_col: str) -> DiDResult:
     n_c = len(np.unique(clusters))
     # Student-t reference with (clusters - 1) df, the conventional choice for
     # cluster-robust inference; normal-approximation p-values would be too small.
-    p_cluster = float(2 * _st.t.sf(abs(t), df=max(n_c - 1, 1))) if se > 0 else float("nan")
+    p_cluster = (
+        float(2 * _st.t.sf(abs(t), df=max(n_c - 1, 1))) if se > 0 else float("nan")
+    )
     crit = float(_st.t.ppf(0.975, df=max(n_c - 1, 1)))
 
     return DiDResult(
@@ -255,9 +260,7 @@ DEFAULT_EVENT_BINS: tuple[int, ...] = (-60, -37, -25, -13, -3, 4, 16, 28, 60)
 DEFAULT_REFERENCE_BIN = "[4, 16)"
 
 
-def add_event_time(
-    frame: pd.DataFrame, cutoffs: dict[str, pd.Period]
-) -> pd.DataFrame:
+def add_event_time(frame: pd.DataFrame, cutoffs: dict[str, pd.Period]) -> pd.DataFrame:
     """Attach ``event_month``: months from each subject's own cutoff, signed.
 
     Negative is inside the training window, positive outside it.
@@ -265,7 +268,7 @@ def add_event_time(
     out = frame.copy()
     out["event_month"] = [
         int((pd.Period(p, freq="M") - cutoffs[k]).n)
-        for k, p in zip(out["model_key"], out["period"])
+        for k, p in zip(out["model_key"], out["period"], strict=False)
     ]
     return out
 
@@ -288,7 +291,7 @@ def event_study(
         # specification; a bin that mixed them with labelled months would be
         # uninterpretable.
         work = work[work["window"].isin(("pre", "post"))]
-    labels = [f"[{a}, {b})" for a, b in zip(bins, bins[1:])]
+    labels = [f"[{a}, {b})" for a, b in pairwise(bins)]
     work["bin"] = pd.cut(
         work["event_month"], bins=list(bins), labels=labels, right=False
     ).astype(str)
@@ -328,20 +331,36 @@ def event_study(
         n_obs = int((work["bin"] == label).sum())
         if label == reference:
             rows.append(
-                {"bin": label, "coef": 0.0, "se": 0.0, "ci_low": 0.0,
-                 "ci_high": 0.0, "n_obs": n_obs, "reference": True}
+                {
+                    "bin": label,
+                    "coef": 0.0,
+                    "se": 0.0,
+                    "ci_low": 0.0,
+                    "ci_high": 0.0,
+                    "n_obs": n_obs,
+                    "reference": True,
+                }
             )
             continue
         j = names.index(f"b_{label}")
         se = float(np.sqrt(max(vcov[j, j], 0.0)))
         rows.append(
-            {"bin": label, "coef": float(coef[j]), "se": se,
-             "ci_low": float(coef[j]) - crit * se,
-             "ci_high": float(coef[j]) + crit * se,
-             "n_obs": n_obs, "reference": False}
+            {
+                "bin": label,
+                "coef": float(coef[j]),
+                "se": se,
+                "ci_low": float(coef[j]) - crit * se,
+                "ci_high": float(coef[j]) + crit * se,
+                "n_obs": n_obs,
+                "reference": False,
+            }
         )
     order = {lab: i for i, lab in enumerate(labels)}
-    return pd.DataFrame(rows).sort_values("bin", key=lambda c: c.map(order)).reset_index(drop=True)
+    return (
+        pd.DataFrame(rows)
+        .sort_values("bin", key=lambda c: c.map(order))
+        .reset_index(drop=True)
+    )
 
 
 def placebo_cutoff_null(
@@ -369,7 +388,9 @@ def placebo_cutoff_null(
     lo, hi = months[0], months[-1]
     # Admissible pseudo-cutoffs must leave >= 4 labelled months either side.
     admissible = [
-        m for m in months if (m - lo).n >= buffer_months + 4 and (hi - m).n >= buffer_months + 4
+        m
+        for m in months
+        if (m - lo).n >= buffer_months + 4 and (hi - m).n >= buffer_months + 4
     ]
     if len(admissible) < 2:
         return {"p_value": float("nan"), "n_draws": 0, "beta_observed": float("nan")}
@@ -379,15 +400,20 @@ def placebo_cutoff_null(
         delta = np.array(
             [
                 (pd.Period(p, freq="M") - assignment[k]).n
-                for k, p in zip(work["model_key"], work["period"])
+                for k, p in zip(work["model_key"], work["period"], strict=False)
             ]
         )
         work["window"] = np.where(
-            delta <= -(buffer_months + 1), "pre",
+            delta <= -(buffer_months + 1),
+            "pre",
             np.where(delta >= buffer_months + 1, "post", "buffer"),
         )
-        frame = build_did_frame(work, work, outcome_col)
-        if frame.empty or frame["pre"].nunique() < 2 or frame["model_key"].nunique() < 2:
+        frame = build_did_frame(work, outcome_col)
+        if (
+            frame.empty
+            or frame["pre"].nunique() < 2
+            or frame["model_key"].nunique() < 2
+        ):
             return float("nan")
         X, names = _design(frame)
         coef = _ols(X, frame[outcome_col].to_numpy(dtype=np.float64))
@@ -396,7 +422,16 @@ def placebo_cutoff_null(
     observed = _beta(cutoffs)
     draws = np.array(
         [
-            _beta({k: admissible[i] for k, i in zip(cutoffs, rng.integers(0, len(admissible), len(cutoffs)))})
+            _beta(
+                {
+                    k: admissible[i]
+                    for k, i in zip(
+                        cutoffs,
+                        rng.integers(0, len(admissible), len(cutoffs)),
+                        strict=False,
+                    )
+                }
+            )
             for _ in range(n_draws)
         ]
     )

@@ -65,6 +65,7 @@ class ModelSpec:
     available: bool = True
 
     def validate(self) -> None:
+        """Reject a subject whose provenance or pricing is malformed."""
         if self.provider not in PROVIDERS:
             raise ValueError(
                 f"model {self.key!r}: unknown provider {self.provider!r}; "
@@ -82,6 +83,7 @@ class ModelSpec:
 
     @property
     def provider_info(self) -> ProviderInfo:
+        """Base URL and key variable for the provider serving this subject."""
         return PROVIDERS[self.provider]
 
 

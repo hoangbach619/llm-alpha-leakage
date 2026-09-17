@@ -27,17 +27,17 @@ from dotenv import load_dotenv
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from llm_leakage.clients.base import LLMClient  # noqa: E402
-from llm_leakage.clients.offline import OfflineClient  # noqa: E402
-from llm_leakage.clients.openai_compat import OpenAICompatClient  # noqa: E402
-from llm_leakage.data.prices import load_prices  # noqa: E402
-from llm_leakage.experiment.recall_test import (  # noqa: E402
+from llm_leakage.clients.base import LLMClient
+from llm_leakage.clients.offline import OfflineClient
+from llm_leakage.clients.openai_compat import OpenAICompatClient
+from llm_leakage.data.prices import load_prices
+from llm_leakage.experiment.recall_test import (
     RECALL_SYSTEM_PROMPT,
     build_recall_prompt,
 )
-from llm_leakage.grid import load_grid  # noqa: E402
-from llm_leakage.panel import build_panel, coverage  # noqa: E402
-from llm_leakage.registry import load_registry  # noqa: E402
+from llm_leakage.grid import load_grid
+from llm_leakage.panel import build_panel, coverage
+from llm_leakage.registry import load_registry
 
 
 def _repo_root() -> Path:
@@ -45,12 +45,15 @@ def _repo_root() -> Path:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run one subject across the grid, or rebuild its panel from cache."""
     root = _repo_root()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-key", required=True)
     parser.add_argument("--grid", type=Path, default=root / "configs/grid.yaml")
     parser.add_argument("--registry", type=Path, default=root / "configs/models.yaml")
-    parser.add_argument("--cache-dir", type=Path, default=root / "notebooks/cache/responses")
+    parser.add_argument(
+        "--cache-dir", type=Path, default=root / "notebooks/cache/responses"
+    )
     parser.add_argument(
         "--price-cache-dir", type=Path, default=root / "notebooks/data_cache/prices"
     )
@@ -97,8 +100,12 @@ def main(argv: list[str] | None = None) -> int:
         client, wanted = probe, [m for m in months if m not in set(missing)]
     else:
         if args.smoke:
-            wanted = [m for m in months if m in set(missing)][: args.smoke] or months[: args.smoke]
-            print(f"SMOKE: querying {len(wanted)} month(s) -> {[str(m) for m in wanted]}")
+            wanted = [m for m in months if m in set(missing)][: args.smoke] or months[
+                : args.smoke
+            ]
+            print(
+                f"SMOKE: querying {len(wanted)} month(s) -> {[str(m) for m in wanted]}"
+            )
         else:
             wanted = months
             print(f"FULL RUN: will make {len(missing)} uncached call(s)")
@@ -118,7 +125,12 @@ def main(argv: list[str] | None = None) -> int:
         cache_dir=args.price_cache_dir,
     )
     panel = build_panel(
-        client, grid, spec.training_cutoff, args.model_key, prices.adj_close, months=wanted
+        client,
+        grid,
+        spec.training_cutoff,
+        args.model_key,
+        prices.adj_close,
+        months=wanted,
     )
 
     args.out_dir.mkdir(parents=True, exist_ok=True)

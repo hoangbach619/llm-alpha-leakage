@@ -48,7 +48,7 @@ def _synthetic_price_data() -> PriceData:
     drifts = np.linspace(0.0001, 0.0006, len(_UNIVERSE))
     data = {
         t: 100.0 * np.exp(np.cumsum(rng.normal(d, 0.01, len(idx))))
-        for t, d in zip(_UNIVERSE, drifts)
+        for t, d in zip(_UNIVERSE, drifts, strict=False)
     }
     adj_close = pd.DataFrame(data, index=idx)
     return PriceData(adj_close=adj_close, log_ret=log_returns(adj_close))

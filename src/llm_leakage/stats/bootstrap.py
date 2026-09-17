@@ -38,7 +38,9 @@ class GapBootstrap:
     block_length: int
 
 
-def _block_means(x: Float, n_rep: int, block_length: int, rng: np.random.Generator) -> Float:
+def _block_means(
+    x: Float, n_rep: int, block_length: int, rng: np.random.Generator
+) -> Float:
     """``n_rep`` bootstrap means of ``x``, resampling contiguous wrapped blocks."""
     n = len(x)
     if n == 0:
@@ -76,8 +78,12 @@ def gap_bootstrap(
     # results table unnoticed.
     if len(pre) == 0 or len(post) == 0:
         return GapBootstrap(
-            gap=float("nan"), ci_low=float("nan"), ci_high=float("nan"),
-            p_value=float("nan"), n_rep=0, block_length=block_length,
+            gap=float("nan"),
+            ci_low=float("nan"),
+            ci_high=float("nan"),
+            p_value=float("nan"),
+            n_rep=0,
+            block_length=block_length,
         )
 
     rng = np.random.default_rng(seed)

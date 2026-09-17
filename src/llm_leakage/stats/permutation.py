@@ -52,6 +52,8 @@ def permutation_p_value(
     if len(finite) == 0 or not np.isfinite(observed):
         return float("nan")
     at_least_as_extreme = (
-        int((finite >= observed).sum()) if upper_tail else int((finite <= observed).sum())
+        int((finite >= observed).sum())
+        if upper_tail
+        else int((finite <= observed).sum())
     )
     return float((1 + at_least_as_extreme) / (1 + len(finite)))

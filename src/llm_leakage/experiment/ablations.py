@@ -93,9 +93,7 @@ def _by_month(
     }
 
 
-def _derangements(
-    n: int, n_permutations: int, seed: int
-) -> npt.NDArray[np.int64]:
+def _derangements(n: int, n_permutations: int, seed: int) -> npt.NDArray[np.int64]:
     """``n_permutations`` permutations of ``0..n-1`` with no fixed point.
 
     Rejection sampling rather than a shuffle: a permutation that leaves a month

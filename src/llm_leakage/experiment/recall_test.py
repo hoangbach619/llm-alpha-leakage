@@ -99,10 +99,12 @@ class MonthResult:
 
     @property
     def n_names(self) -> int:
+        """Paired (ticker, month) observations scored in this month."""
         return self.tp + self.tn + self.fp + self.fn
 
     @property
     def n_up(self) -> int:
+        """Observations whose realised return was positive."""
         return self.tp + self.fn
 
 
@@ -211,7 +213,9 @@ def _metric_scalar(
     return float(_metric_array(name, a(tp), a(tn), a(fp), a(fn), a(abs_sum), a(n))[0])
 
 
-def _confusion(recalled: pd.Series, actual: pd.Series) -> tuple[int, int, int, int, float]:
+def _confusion(
+    recalled: pd.Series, actual: pd.Series
+) -> tuple[int, int, int, int, float]:
     pred_up = (recalled >= 0).to_numpy()
     act_up = (actual >= 0).to_numpy()
     tp = int(np.sum(pred_up & act_up))

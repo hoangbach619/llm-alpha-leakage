@@ -104,6 +104,7 @@ def _figure(
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Sweep placebo cutoffs across the v1 recall predictions, offline."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-key", required=True)
     parser.add_argument("--results-dir", type=Path, default=None)

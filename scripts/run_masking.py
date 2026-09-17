@@ -71,9 +71,7 @@ def _client_for(
 
 def _masked_prompts(cfg: Config) -> list[str]:
     labels = tuple(mask_labels(cfg.universe).values())
-    return [
-        build_recall_prompt(d.year, d.month, labels) for d in cfg.pre_cutoff_dates
-    ]
+    return [build_recall_prompt(d.year, d.month, labels) for d in cfg.pre_cutoff_dates]
 
 
 def _unmasked_pre_months(results_path: Path) -> list[MonthResult]:
@@ -93,7 +91,9 @@ def _unmasked_pre_months(results_path: Path) -> list[MonthResult]:
     ]
 
 
-def _gap_as_dict(name: str, a: list[MonthResult], b: list[MonthResult]) -> dict[str, Any]:
+def _gap_as_dict(
+    name: str, a: list[MonthResult], b: list[MonthResult]
+) -> dict[str, Any]:
     comparison = compare_windows(name, a, b)
     _, p_one, p_two = permutation_pvalue(a, b, name, scheme="month", n_perm=_N_PERM)
     return {
@@ -112,6 +112,7 @@ def _gap_as_dict(name: str, a: list[MonthResult], b: list[MonthResult]) -> dict[
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Re-run the recall probe with ticker identities masked (cost-gated)."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-key", required=True)
     parser.add_argument("--registry", type=Path, default=None)
@@ -127,7 +128,9 @@ def main(argv: list[str] | None = None) -> int:
     root = _repo_root()
     registry_path = args.registry or root / "configs" / "models.yaml"
     cache_dir = args.cache_dir or root / "notebooks" / "cache" / "responses"
-    price_cache_dir = args.price_cache_dir or root / "notebooks" / "data_cache" / "prices"
+    price_cache_dir = (
+        args.price_cache_dir or root / "notebooks" / "data_cache" / "prices"
+    )
     results_dir = args.results_dir or root / "results"
 
     load_dotenv(root / ".env")
@@ -179,7 +182,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.full_run:
         missing = [
-            p for p in prompts if not (cache_dir / f"{client.cache_key(p)}.json").exists()
+            p
+            for p in prompts
+            if not (cache_dir / f"{client.cache_key(p)}.json").exists()
         ]
         if missing:
             raise SystemExit(

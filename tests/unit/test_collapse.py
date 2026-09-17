@@ -32,7 +32,7 @@ def _panel(
             values = template + rng.normal(scale=1e-3, size=len(TICKERS))
         else:
             values = rng.normal(size=len(TICKERS))
-        for ticker, v in zip(TICKERS, values):
+        for ticker, v in zip(TICKERS, values, strict=False):
             rows.append(
                 {
                     "model_key": "m",

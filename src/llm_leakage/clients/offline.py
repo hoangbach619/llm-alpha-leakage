@@ -44,10 +44,12 @@ class OfflineClient(LLMClient):
 
     @property
     def model_name(self) -> str:
+        """The hosted model id this replayer keys its cache entries under."""
         return self._model_name
 
     @property
     def system_prompt(self) -> str:
+        """The task instruction; folded into the cache key when non-default."""
         return self._system_prompt
 
     def has(self, prompt: str) -> bool:
@@ -55,6 +57,7 @@ class OfflineClient(LLMClient):
         return (self._cache_dir / f"{self.cache_key(prompt)}.json").exists()
 
     def generate_signal(self, prompt: str) -> SignalResponse:
+        """Replay the cached response, or raise rather than reach the network."""
         path = self._cache_dir / f"{self.cache_key(prompt)}.json"
         if not path.exists():
             raise CacheMiss(

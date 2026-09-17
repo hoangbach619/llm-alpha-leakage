@@ -106,7 +106,9 @@ def _download_adj_close(
         for attempt in range(_MAX_DOWNLOAD_RETRIES):
             try:
                 adj_close = strategy(tickers, start, end)
-            except Exception as exc:  # transient block, e.g. JSONDecodeError / HTTP error
+            except (
+                Exception
+            ) as exc:  # transient block, e.g. JSONDecodeError / HTTP error
                 last_error = exc
             else:
                 # A non-empty frame with at least one real price is usable even if
@@ -214,9 +216,7 @@ def _parse_chart_adjclose(payload: dict[str, Any]) -> pd.Series | None:
     return pd.Series(values, index=index, dtype=float)
 
 
-def _extract_adj_close(
-    raw: pd.DataFrame, tickers: tuple[str, ...]
-) -> pd.DataFrame:
+def _extract_adj_close(raw: pd.DataFrame, tickers: tuple[str, ...]) -> pd.DataFrame:
     """Pull the adjusted-close panel out of a raw yfinance frame.
 
     Raises ``KeyError`` when the download came back empty (no "Adj Close" level),
@@ -244,7 +244,7 @@ def available_from_mask(adj_close: pd.DataFrame) -> pd.Series:
 def forward_log_return(
     adj_close: pd.DataFrame, as_of: date, horizon_days: int
 ) -> pd.Series:
-    """Log return from the first trading day on/after `as_of` to on/after `as_of + horizon`.
+    """Log return between the trading days bracketing `as_of` and `as_of + horizon`.
 
     Calendar dates rarely land on trading days, so we snap each endpoint forward
     to the next available close. A ticker without both endpoints yields NaN and

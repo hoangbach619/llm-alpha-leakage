@@ -182,7 +182,8 @@ def _cross_ic_table(results: dict[str, dict[str, Any] | None]) -> str:
         ic = payload["ic"]
         lines.append(
             f"{_tex_escape(key)} & {_fmt(ic['ic_pre'])} & {_fmt(ic['ic_post'])} & "
-            f"{_fmt(ic['gap'])} & {_fmt(ic['boot_p_value'])} & {_fmt(ic['welch_p'])} \\\\"
+            f"{_fmt(ic['gap'])} & {_fmt(ic['boot_p_value'])} & "
+            f"{_fmt(ic['welch_p'])} \\\\"
         )
     lines += [r"\bottomrule", r"\end{tabular}"]
     return "\n".join(lines) + "\n"
@@ -232,7 +233,8 @@ def _by_year_table(key: str, payload: dict[str, Any] | None) -> str:
     else:
         for row in payload["recall"]["by_year"]:
             lines.append(
-                f"{_tex_escape(str(row['bucket']))} & {_tex_escape(str(row['window']))} & "
+                f"{_tex_escape(str(row['bucket']))} & "
+                f"{_tex_escape(str(row['window']))} & "
                 f"{_fmt(row['balanced_accuracy'])} & {_fmt(row['base_rate'])} & "
                 f"{row['n_pairs']} \\\\"
             )
@@ -264,7 +266,8 @@ def _placebo_split_table(results: dict[str, dict[str, Any] | None]) -> str:
         lines.append(
             f"{_tex_escape(key)} & {_fmt(ba['pre'])} & {_fmt(ba['post'])} & "
             f"{_fmt(ba['gap'])} & {_fmt(ba['boot_p_value'])} & "
-            f"{_fmt(placebo['permutation']['p_two_sided'])} & {_fmt(ba['welch_p'])} \\\\"
+            f"{_fmt(placebo['permutation']['p_two_sided'])} & "
+            f"{_fmt(ba['welch_p'])} \\\\"
         )
     lines += [r"\bottomrule", r"\end{tabular}"]
     return "\n".join(lines) + "\n"
@@ -328,15 +331,44 @@ def _macros(
 
         if payload is None:
             for suffix in (
-                "BApre", "BApost", "BAgap", "BAbootp", "BApermp", "BAwelchp",
-                "BAciLow", "BAciHigh", "BaseRatePre", "BaseRatePost",
-                "ICpre", "ICpost", "ICgap", "ICbootp", "ICwelchp",
-                "ICciLow", "ICciHigh", "AEpre", "AEpost", "AEbootp",
-                "Npre", "Npost", "PanelIC", "PanelRecall",
-                "PlaceboFirst", "PlaceboSecond", "PlaceboGap",
-                "PlaceboBootP", "PlaceboPermP", "PlaceboWelchP",
-                "PermFreeP", "MCCpre", "MCCpost", "MCCbootp",
-                "HRpre", "HRpost", "HRbootp", "HRwelchp",
+                "BApre",
+                "BApost",
+                "BAgap",
+                "BAbootp",
+                "BApermp",
+                "BAwelchp",
+                "BAciLow",
+                "BAciHigh",
+                "BaseRatePre",
+                "BaseRatePost",
+                "ICpre",
+                "ICpost",
+                "ICgap",
+                "ICbootp",
+                "ICwelchp",
+                "ICciLow",
+                "ICciHigh",
+                "AEpre",
+                "AEpost",
+                "AEbootp",
+                "Npre",
+                "Npost",
+                "PanelIC",
+                "PanelRecall",
+                "PlaceboFirst",
+                "PlaceboSecond",
+                "PlaceboGap",
+                "PlaceboBootP",
+                "PlaceboPermP",
+                "PlaceboWelchP",
+                "PermFreeP",
+                "MCCpre",
+                "MCCpost",
+                "MCCbootp",
+                "HRpre",
+                "HRpost",
+                "HRbootp",
+                "HRwelchp",
             ):
                 define(prefix + suffix, _pending(run_cmd))
         else:
@@ -385,7 +417,8 @@ def _macros(
             define(prefix + "PlaceboSecond", num(placebo["balanced_accuracy"]["post"]))
             define(prefix + "PlaceboGap", num(placebo["balanced_accuracy"]["gap"]))
             define(
-                prefix + "PlaceboBootP", num(placebo["balanced_accuracy"]["boot_p_value"])
+                prefix + "PlaceboBootP",
+                num(placebo["balanced_accuracy"]["boot_p_value"]),
             )
             define(prefix + "PlaceboPermP", num(placebo["permutation"]["p_two_sided"]))
             define(
@@ -400,8 +433,11 @@ def _macros(
         sweep_cmd = f"scripts/placebo_sweep.py --model-key {key}"
         if sweep is None:
             for suffix in (
-                "SweepN", "SweepMaxGap", "SweepMaxBoundary",
-                "SweepCutoffGap", "SweepCutoffBootP",
+                "SweepN",
+                "SweepMaxGap",
+                "SweepMaxBoundary",
+                "SweepCutoffGap",
+                "SweepCutoffBootP",
             ):
                 define(prefix + suffix, _pending(sweep_cmd))
         else:
@@ -438,7 +474,9 @@ def _macros(
             define(prefix + "MaskedCiHigh", _fmt(masked["boot_ci_high"]))
             define(
                 prefix + "MaskedGapBootP",
-                _fmt(masking["unmasked_vs_masked"]["balanced_accuracy"]["boot_p_value"]),
+                _fmt(
+                    masking["unmasked_vs_masked"]["balanced_accuracy"]["boot_p_value"]
+                ),
             )
 
         spec = registry[key]
@@ -449,6 +487,7 @@ def _macros(
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Render the paper's LaTeX tables and macros from the results artefacts."""
     del argv
     registry = load_registry(_ROOT / "configs" / "models.yaml")
     missing_keys = [k for k in _SUBJECT_ORDER if k not in registry]
@@ -457,8 +496,12 @@ def main(argv: list[str] | None = None) -> int:
 
     results_dir = _ROOT / "results"
     results = {k: _load_json(results_dir / f"{k}.json") for k in _SUBJECT_ORDER}
-    placebos = {k: _load_json(results_dir / f"placebo_{k}.json") for k in _SUBJECT_ORDER}
-    maskings = {k: _load_json(results_dir / f"masking_{k}.json") for k in _SUBJECT_ORDER}
+    placebos = {
+        k: _load_json(results_dir / f"placebo_{k}.json") for k in _SUBJECT_ORDER
+    }
+    maskings = {
+        k: _load_json(results_dir / f"masking_{k}.json") for k in _SUBJECT_ORDER
+    }
 
     tables_dir = _ROOT / "paper" / "tables"
     tables_dir.mkdir(parents=True, exist_ok=True)

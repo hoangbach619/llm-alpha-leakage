@@ -86,7 +86,10 @@ def _client_for(
 def _all_prompts(cfg: Config) -> dict[str, list[tuple[str, str]]]:
     """Every (system_prompt, user_prompt) pair the full protocol sends."""
     ic = [
-        (DEFAULT_SYSTEM_PROMPT, build_prompt(d, list(cfg.universe), cfg.forward_horizon_days))
+        (
+            DEFAULT_SYSTEM_PROMPT,
+            build_prompt(d, list(cfg.universe), cfg.forward_horizon_days),
+        )
         for d in cfg.all_dates
     ]
     recall = [
@@ -169,7 +172,11 @@ def _month_as_dict(m: MonthResult) -> dict[str, Any]:
 
 
 def _run_full(
-    spec: ModelSpec, cfg: Config, cache_dir: Path, price_cache_dir: Path, jsonl_log: Path | None
+    spec: ModelSpec,
+    cfg: Config,
+    cache_dir: Path,
+    price_cache_dir: Path,
+    jsonl_log: Path | None,
 ) -> dict[str, Any]:
     (t1_start, t1_end), (t2_start, t2_end) = price_spans(cfg)
 
@@ -179,7 +186,9 @@ def _run_full(
     ic_prices = load_prices(cfg.universe, t1_start, t1_end, cache_dir=price_cache_dir)
     ic_result, _per_date = run_leakage_test(ic_client, cfg, ic_prices)
 
-    recall_prices = load_prices(cfg.universe, t2_start, t2_end, cache_dir=price_cache_dir)
+    recall_prices = load_prices(
+        cfg.universe, t2_start, t2_end, cache_dir=price_cache_dir
+    )
     recall_result, per_month = run_recall_test(recall_client, cfg, recall_prices)
 
     pre = [m for m in per_month if m.window == "pre"]
@@ -282,9 +291,14 @@ def _run_smoke(
     if n_fresh:
         per_call_in = tok_in / n_fresh
         per_call_out = tok_out / n_fresh
-        projected_usd = total_requests * (
-            per_call_in * spec.usd_per_mtok_in + per_call_out * spec.usd_per_mtok_out
-        ) / 1_000_000
+        projected_usd = (
+            total_requests
+            * (
+                per_call_in * spec.usd_per_mtok_in
+                + per_call_out * spec.usd_per_mtok_out
+            )
+            / 1_000_000
+        )
     else:
         per_call_in = per_call_out = projected_usd = 0.0
 
@@ -305,6 +319,7 @@ def _run_smoke(
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the v1 protocol for one registered subject (cost-gated)."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-key", required=True)
     parser.add_argument("--registry", type=Path, default=None)
@@ -328,7 +343,9 @@ def main(argv: list[str] | None = None) -> int:
     root = _repo_root()
     registry_path = args.registry or root / "configs" / "models.yaml"
     cache_dir = args.cache_dir or root / "notebooks" / "cache" / "responses"
-    price_cache_dir = args.price_cache_dir or root / "notebooks" / "data_cache" / "prices"
+    price_cache_dir = (
+        args.price_cache_dir or root / "notebooks" / "data_cache" / "prices"
+    )
     results_dir = args.results_dir or root / "results"
 
     load_dotenv(root / ".env")  # entry points own dotenv loading

@@ -28,8 +28,12 @@ def _frame(rows: list[tuple[str, str, str, float, float]]) -> pd.DataFrame:
 def test_month_demeaning_removes_the_common_move() -> None:
     """A month where every name is shifted by the same amount must demean to
     the same cross-section as one without the shift."""
-    flat = _frame([("2022-01", "A", "pre", 1.0, 1.0), ("2022-01", "B", "pre", 3.0, 5.0)])
-    shifted = _frame([("2022-01", "A", "pre", 11.0, 21.0), ("2022-01", "B", "pre", 13.0, 25.0)])
+    flat = _frame(
+        [("2022-01", "A", "pre", 1.0, 1.0), ("2022-01", "B", "pre", 3.0, 5.0)]
+    )
+    shifted = _frame(
+        [("2022-01", "A", "pre", 11.0, 21.0), ("2022-01", "B", "pre", 13.0, 25.0)]
+    )
     np.testing.assert_allclose(
         add_demeaned(flat)["recalled_xs"].to_numpy(),
         add_demeaned(shifted)["recalled_xs"].to_numpy(),
@@ -43,7 +47,11 @@ def test_name_demeaning_zeroes_a_perfectly_constant_template() -> None:
     rows = [
         (p, t, "pre", r, a)
         for p, a_off in (("2022-01", 0.0), ("2022-02", 7.0), ("2022-03", -3.0))
-        for t, r, a in (("A", 1.0, 1.0 + a_off), ("B", 2.0, 2.0 + a_off), ("C", 3.0, 0.5 + a_off))
+        for t, r, a in (
+            ("A", 1.0, 1.0 + a_off),
+            ("B", 2.0, 2.0 + a_off),
+            ("C", 3.0, 0.5 + a_off),
+        )
     ]
     out = add_demeaned(_frame(rows))
     assert np.allclose(out["recalled_2w"].to_numpy(), 0.0, atol=1e-12)
@@ -55,7 +63,7 @@ def test_segment_grouping_changes_the_name_effect() -> None:
     that makes a standing tilt look like month-specific recall."""
     rows = []
     rng = np.random.default_rng(0)
-    for i, p in enumerate(["2022-01", "2022-02", "2022-03"]):  # erratic stretch
+    for p in ["2022-01", "2022-02", "2022-03"]:  # erratic stretch
         for t in "ABC":
             rows.append((p, t, "pre", float(rng.normal()), float(rng.normal())))
     for p in ["2023-01", "2023-02", "2023-03"]:  # constant template stretch

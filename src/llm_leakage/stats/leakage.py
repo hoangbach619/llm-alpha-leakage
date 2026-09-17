@@ -64,9 +64,7 @@ def information_coefficient(signal: pd.Series, forward_return: pd.Series) -> flo
     only claim the model orders names, not that it predicts magnitudes. Returns
     NaN when too few names overlap to be meaningful.
     """
-    paired = pd.concat(
-        {"signal": signal, "fwd": forward_return}, axis=1
-    ).dropna()
+    paired = pd.concat({"signal": signal, "fwd": forward_return}, axis=1).dropna()
     if len(paired) < _MIN_CROSS_SECTION:
         return float("nan")
     return float(paired["signal"].corr(paired["fwd"], method="spearman"))

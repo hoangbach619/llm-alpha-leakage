@@ -18,7 +18,7 @@ from __future__ import annotations
 import json
 import os
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from openai import APIStatusError, BadRequestError, OpenAI
@@ -107,16 +107,19 @@ class OpenAICompatClient(LLMClient):
 
     @property
     def model_name(self) -> str:
+        """The exact hosted model id, pinned and mixed into every cache key."""
         return self._model_name
 
     @property
     def system_prompt(self) -> str:
+        """The task instruction; folded into the cache key when non-default."""
         return self._system_prompt
 
     def _cache_path(self, prompt: str) -> Path:
         return self._cache_dir / f"{self.cache_key(prompt)}.json"
 
     def generate_signal(self, prompt: str) -> SignalResponse:
+        """Return the cached response if present, else call the provider once."""
         cache_path = self._cache_path(prompt)
         if cache_path.exists():
             cached = cache_path.read_text()
@@ -187,7 +190,7 @@ class OpenAICompatClient(LLMClient):
             return
         self._jsonl_log.parent.mkdir(parents=True, exist_ok=True)
         record = {
-            "ts": datetime.now(timezone.utc).isoformat(),
+            "ts": datetime.now(UTC).isoformat(),
             "model": self._model_name,
             "base_url": self._base_url,
             "cache_key": self.cache_key(prompt),

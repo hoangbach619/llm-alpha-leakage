@@ -34,14 +34,20 @@ def _panel(seed: int, recall: bool) -> pd.DataFrame:
             if (window == "pre" and recall)
             else rng.normal(size=len(TICKERS))
         )
-        for t, r, a in zip(TICKERS, recalled, actual):
+        for t, r, a in zip(TICKERS, recalled, actual, strict=False):
             rows.append(
                 {
-                    "model_key": "m", "period": period, "ticker": t,
-                    "window": window, "segment": window,
-                    "recalled": float(r), "actual": float(a),
-                    "recalled_xs": float(r), "actual_xs": float(a),
-                    "recalled_2w": float(r), "actual_2w": float(a),
+                    "model_key": "m",
+                    "period": period,
+                    "ticker": t,
+                    "window": window,
+                    "segment": window,
+                    "recalled": float(r),
+                    "actual": float(a),
+                    "recalled_xs": float(r),
+                    "actual_xs": float(a),
+                    "recalled_2w": float(r),
+                    "actual_2w": float(a),
                 }
             )
     return pd.DataFrame(rows)

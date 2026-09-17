@@ -25,33 +25,33 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from llm_leakage.experiment.ablations import (  # noqa: E402
+from llm_leakage.experiment.ablations import (
     counterfactual_date,
     counterfactual_sharpe,
 )
-from llm_leakage.experiment.did import (  # noqa: E402
+from llm_leakage.experiment.did import (
     add_event_time,
     build_did_frame,
     did_estimate,
     event_study,
 )
-from llm_leakage.grid import load_grid  # noqa: E402
-from llm_leakage.panel import add_demeaned  # noqa: E402
-from llm_leakage.registry import load_registry  # noqa: E402
-from llm_leakage.stats.collapse import (  # noqa: E402
+from llm_leakage.grid import load_grid
+from llm_leakage.panel import add_demeaned
+from llm_leakage.registry import load_registry
+from llm_leakage.stats.collapse import (
     assign_segments,
     collapse_statistics,
     estimate_cutoff,
     repetition_by_segment,
     template_similarity,
 )
-from llm_leakage.stats.crosssec import (  # noqa: E402
+from llm_leakage.stats.crosssec import (
     crosssec_leakage,
     level_call_accuracy,
     monthly_ic,
 )
-from llm_leakage.stats.refusal import refusal_frame, refusal_statistics  # noqa: E402
-from llm_leakage.stats.portfolio import leakage_backtest  # noqa: E402
+from llm_leakage.stats.portfolio import leakage_backtest
+from llm_leakage.stats.refusal import refusal_frame, refusal_statistics
 
 # A behavioural boundary is only used to segment a window when the changepoint
 # search clears this level; otherwise the window stays whole.
@@ -64,12 +64,18 @@ def _jsonable(obj: object) -> object:
     if isinstance(obj, pd.Period):
         return str(obj)
     if isinstance(obj, pd.DataFrame):
-        return json.loads(obj.assign(**{
-            c: obj[c].astype(str) for c in obj.columns if obj[c].dtype == "period[M]"
-        }).to_json(orient="records"))
+        return json.loads(
+            obj.assign(
+                **{
+                    c: obj[c].astype(str)
+                    for c in obj.columns
+                    if obj[c].dtype == "period[M]"
+                }
+            ).to_json(orient="records")
+        )
     if isinstance(obj, dict):
         return {str(k): _jsonable(v) for k, v in obj.items()}
-    if isinstance(obj, (list, tuple)):
+    if isinstance(obj, list | tuple):
         return [_jsonable(v) for v in obj]
     return obj
 
@@ -81,6 +87,7 @@ def _load_panel(path: Path) -> pd.DataFrame:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Regenerate every v2 artefact from the committed panels, offline."""
     root = Path(__file__).resolve().parent.parent
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--panels", type=Path, default=root / "results/panels")
@@ -111,7 +118,10 @@ def main(argv: list[str] | None = None) -> int:
         # subject that declines its whole post-cutoff window still reports here.
         refusal_path = path.with_suffix(".refusals.json")
         refused = (
-            [pd.Period(m, freq="M") for m in json.loads(refusal_path.read_text())["refused_months"]]
+            [
+                pd.Period(m, freq="M")
+                for m in json.loads(refusal_path.read_text())["refused_months"]
+            ]
             if refusal_path.exists()
             else []
         )
@@ -155,8 +165,12 @@ def main(argv: list[str] | None = None) -> int:
         if boundary is not None and (panel["segment"] == "pre_deep").any():
             for scoring in ("xs", "2w"):
                 ic_by_scoring[f"{scoring}_deep"] = crosssec_leakage(
-                    panel, key, scoring=scoring,
-                    pre_label="pre_deep", post_label="post", label_column="segment",
+                    panel,
+                    key,
+                    scoring=scoring,
+                    pre_label="pre_deep",
+                    post_label="post",
+                    label_column="segment",
                 )
         # Segment table across every scoring, so the claim that a segment is
         # recall rather than a standing tilt can be checked against the same
@@ -172,7 +186,7 @@ def main(argv: list[str] | None = None) -> int:
         ):
             column = (
                 monthly_ic(source, scoring)
-                .assign(segment=lambda d: d["period"].map(segment_of))
+                .assign(segment=lambda d, m=segment_of: d["period"].map(m))
                 .groupby("segment")["ic"]
                 .agg(["mean", "size"])
                 .rename(columns={"mean": label, "size": "n_months"})
@@ -191,23 +205,26 @@ def main(argv: list[str] | None = None) -> int:
         )
 
         backtests = {s: leakage_backtest(panel, key, scoring=s) for s in ("raw", "2w")}
-        def _has(window: str) -> bool:
+
+        def _has(window: str, frame: pd.DataFrame = panel) -> bool:
+            """Whether this subject has enough months in ``window`` to resample.
+
+            ``frame`` is bound at definition time rather than captured from the
+            enclosing loop, so the helper cannot silently read a later subject's
+            panel if the call site ever moves.
+            """
             return bool(
-                (panel["window"] == window).any()
-                and panel.loc[panel["window"] == window, "period"].nunique() >= 3
+                (frame["window"] == window).any()
+                and frame.loc[frame["window"] == window, "period"].nunique() >= 3
             )
 
         ablation = {
-            w: counterfactual_date(
-                panel, key, window=w, scoring="xs"
-            )
+            w: counterfactual_date(panel, key, window=w, scoring="xs")
             for w in ("pre", "post")
             if _has(w)
         }
         sharpe_null = {
-            w: counterfactual_sharpe(
-                panel, key, window=w, scoring="raw"
-            )
+            w: counterfactual_sharpe(panel, key, window=w, scoring="raw")
             for w in ("pre", "post")
             if _has(w)
         }
@@ -264,7 +281,9 @@ def main(argv: list[str] | None = None) -> int:
             [template_similarity(combined, k) for k in cutoffs], ignore_index=True
         )
         outcomes = ic.merge(
-            tmpl[["model_key", "period", "template"]], on=["model_key", "period"], how="outer"
+            tmpl[["model_key", "period", "template"]],
+            on=["model_key", "period"],
+            how="outer",
         )
         outcomes["window"] = outcomes["window"].fillna(
             outcomes.apply(
@@ -272,7 +291,9 @@ def main(argv: list[str] | None = None) -> int:
                     (combined.model_key == r.model_key) & (combined.period == r.period),
                     "window",
                 ].iloc[0]
-                if ((combined.model_key == r.model_key) & (combined.period == r.period)).any()
+                if (
+                    (combined.model_key == r.model_key) & (combined.period == r.period)
+                ).any()
                 else "buffer",
                 axis=1,
             )
@@ -286,7 +307,7 @@ def main(argv: list[str] | None = None) -> int:
         outcomes = add_event_time(outcomes.dropna(subset=["window"]), cutoffs)
 
         for outcome in ("ic_2w", "template", "refused"):
-            frame = build_did_frame(combined, outcomes, outcome)
+            frame = build_did_frame(outcomes, outcome)
             try:
                 did_payload[outcome] = _jsonable(did_estimate(frame, outcome))
                 did_payload[f"{outcome}_event_study"] = _jsonable(

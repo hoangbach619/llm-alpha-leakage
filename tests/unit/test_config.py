@@ -50,7 +50,11 @@ def test_all_subjects_share_universe_horizon_seed() -> None:
     gem = load_config(_GEMINI_CONFIG)
     groq = load_config(_GROQ_CONFIG)
     assert gem.universe == gpt.universe == groq.universe
-    assert gem.forward_horizon_days == gpt.forward_horizon_days == groq.forward_horizon_days
+    assert (
+        gem.forward_horizon_days
+        == gpt.forward_horizon_days
+        == groq.forward_horizon_days
+    )
     assert gem.seed == gpt.seed == groq.seed
     assert len({gpt.training_cutoff, gem.training_cutoff, groq.training_cutoff}) == 3
 

@@ -10,8 +10,8 @@ from llm_leakage.data.universe import tradeable_on
 
 __all__ = [
     "PriceData",
+    "available_from_mask",
     "load_prices",
     "log_returns",
-    "available_from_mask",
     "tradeable_on",
 ]

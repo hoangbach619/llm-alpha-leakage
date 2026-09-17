@@ -74,8 +74,9 @@ def test_masked_and_unmasked_prompts_differ() -> None:
 
 
 def test_masked_month_result_scores_through_standard_logic() -> None:
-    from llm_leakage.experiment.masking import masked_month_result
     from datetime import date
+
+    from llm_leakage.experiment.masking import masked_month_result
 
     # 5 tickers so the minimum-names threshold is met.
     universe = ("A1", "B2", "C3", "D4", "E5")

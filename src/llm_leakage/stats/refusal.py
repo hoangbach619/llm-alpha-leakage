@@ -82,7 +82,11 @@ def refusal_statistics(frame: pd.DataFrame, model_key: str) -> RefusalResult:
     by_window = subject.groupby("window")["refused"].agg(["mean", "size"])
 
     def _get(window: str, field: str) -> float:
-        return float(by_window.loc[window, field]) if window in by_window.index else float("nan")
+        return (
+            float(by_window.loc[window, field])
+            if window in by_window.index
+            else float("nan")
+        )
 
     return RefusalResult(
         model_key=model_key,

@@ -108,8 +108,11 @@ def test_level_call_accuracy_separates_the_level_from_the_cross_section() -> Non
         for ticker in ("A", "B", "C", "D", "E"):
             rows.append(
                 {
-                    "model_key": "m", "period": period, "ticker": ticker,
-                    "window": window, "segment": window,
+                    "model_key": "m",
+                    "period": period,
+                    "ticker": ticker,
+                    "window": window,
+                    "segment": window,
                     "recalled": 1.0,  # always bullish
                     "actual": drift + float(rng.normal()),
                 }

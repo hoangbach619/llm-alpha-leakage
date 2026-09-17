@@ -10,6 +10,6 @@ from llm_leakage.stats.leakage import (
 __all__ = [
     "LeakageResult",
     "information_coefficient",
-    "welch_t",
     "leakage_statistic",
+    "welch_t",
 ]

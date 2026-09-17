@@ -50,9 +50,7 @@ def _outcomes(
                     "model_key": key,
                     "period": period,
                     "window": window,
-                    "y": shared
-                    + beta * (window == "pre")
-                    + rng.normal(scale=0.05),
+                    "y": shared + beta * (window == "pre") + rng.normal(scale=0.05),
                 }
             )
     return pd.DataFrame(rows)
@@ -69,7 +67,7 @@ def test_naive_pre_post_is_biased_but_did_recovers_beta() -> None:
     )
     assert naive > TRUE_BETA + 0.3, "the confound should inflate the naive gap"
 
-    result = did_estimate(build_did_frame(outcomes, outcomes, "y"), "y")
+    result = did_estimate(build_did_frame(outcomes, "y"), "y")
     assert abs(result.beta - TRUE_BETA) < 0.1
     assert result.n_models == 3
     assert result.n_months > 0
@@ -82,9 +80,7 @@ def test_estimator_is_unbiased_under_the_null_and_the_alternative() -> None:
         estimates = []
         for seed in range(20):
             outcomes = _outcomes(seed=seed, calendar_effect=1.0, beta=true_beta)
-            estimates.append(
-                did_estimate(build_did_frame(outcomes, outcomes, "y"), "y").beta
-            )
+            estimates.append(did_estimate(build_did_frame(outcomes, "y"), "y").beta)
         assert abs(float(np.mean(estimates)) - true_beta) < 0.03
 
 
@@ -98,7 +94,7 @@ def test_cluster_se_understates_the_true_sampling_error() -> None:
     estimates, reported_se = [], []
     for seed in range(20):
         outcomes = _outcomes(seed=seed, calendar_effect=1.0, beta=0.0)
-        result = did_estimate(build_did_frame(outcomes, outcomes, "y"), "y")
+        result = did_estimate(build_did_frame(outcomes, "y"), "y")
         estimates.append(result.beta)
         reported_se.append(result.se_cluster)
     assert float(np.mean(reported_se)) < 0.75 * float(np.std(estimates, ddof=1))
@@ -120,14 +116,14 @@ def test_two_subjects_are_not_identified() -> None:
     identity, so the estimator must refuse rather than return a number."""
     two = {k: v for k, v in list(CUTOFFS.items()) if k in ("early", "late")}
     outcomes = _outcomes(seed=5, calendar_effect=1.0, cutoffs=two)
-    frame = build_did_frame(outcomes, outcomes, "y")
+    frame = build_did_frame(outcomes, "y")
     with pytest.raises(ValueError, match="not identified"):
         did_estimate(frame, "y")
 
 
 def test_buffer_months_are_excluded() -> None:
     outcomes = _outcomes(seed=3, calendar_effect=0.0)
-    frame = build_did_frame(outcomes, outcomes, "y")
+    frame = build_did_frame(outcomes, "y")
     assert set(frame["window"]) == {"pre", "post"}
 
 

@@ -47,6 +47,7 @@ class Grid:
     seed: int
 
     def validate(self) -> None:
+        """Reject a grid that is internally inconsistent, before any run starts."""
         if not self.universe:
             raise ValueError("universe is empty")
         if len(set(self.universe)) != len(self.universe):

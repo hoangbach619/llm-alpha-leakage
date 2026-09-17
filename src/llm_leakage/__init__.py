@@ -2,4 +2,4 @@
 
 from llm_leakage.config import N_JOBS, SEED, Config, load_config
 
-__all__ = ["Config", "load_config", "SEED", "N_JOBS"]
+__all__ = ["N_JOBS", "SEED", "Config", "load_config"]

@@ -39,14 +39,20 @@ def _panel(seed: int, leak_pre: bool) -> pd.DataFrame:
             recalled = actual + rng.normal(scale=0.5, size=len(TICKERS))
         else:
             recalled = rng.normal(size=len(TICKERS))
-        for t, r, a in zip(TICKERS, recalled, actual):
+        for t, r, a in zip(TICKERS, recalled, actual, strict=False):
             rows.append(
                 {
-                    "model_key": "m", "period": period, "ticker": t,
-                    "window": window, "segment": window,
-                    "recalled": float(r), "actual": float(a),
-                    "recalled_xs": float(r), "actual_xs": float(a),
-                    "recalled_2w": float(r), "actual_2w": float(a),
+                    "model_key": "m",
+                    "period": period,
+                    "ticker": t,
+                    "window": window,
+                    "segment": window,
+                    "recalled": float(r),
+                    "actual": float(a),
+                    "recalled_xs": float(r),
+                    "actual_xs": float(a),
+                    "recalled_2w": float(r),
+                    "actual_2w": float(a),
                 }
             )
     return pd.DataFrame(rows)
@@ -81,7 +87,9 @@ def test_ranking_is_invariant_to_a_within_month_shift() -> None:
 
 
 def test_sharpe_and_drawdown_match_hand_computation() -> None:
-    returns = pd.Series([1.0, -2.0, 3.0, 0.5], index=pd.period_range("2022-01", periods=4, freq="M"))
+    returns = pd.Series(
+        [1.0, -2.0, 3.0, 0.5], index=pd.period_range("2022-01", periods=4, freq="M")
+    )
     r = backtest(returns, "m", "pre", "raw")
     assert r.sharpe == pytest.approx(returns.mean() / returns.std(ddof=1) * np.sqrt(12))
     assert r.hit_rate == pytest.approx(0.75)

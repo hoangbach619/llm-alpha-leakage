@@ -132,7 +132,10 @@ def level_call_accuracy(frame: pd.DataFrame, model_key: str) -> LevelCallResult:
 
     def _acc(window: str) -> tuple[float, int]:
         mask = windows == window
-        return (float(hit[mask].mean()) if mask.any() else float("nan"), int(mask.sum()))
+        return (
+            float(hit[mask].mean()) if mask.any() else float("nan"),
+            int(mask.sum()),
+        )
 
     pre, n_pre = _acc("pre")
     post, n_post = _acc("post")
@@ -190,14 +193,18 @@ def crosssec_leakage(
 
     return CrossSecResult(
         model_key=model_key,
-        scoring=f"{scoring}[{pre_label} vs {post_label}]" if label_column != "window" else scoring,
+        scoring=f"{scoring}[{pre_label} vs {post_label}]"
+        if label_column != "window"
+        else scoring,
         ic_pre=float(pre.mean()) if len(pre) else float("nan"),
         ic_post=float(post.mean()) if len(post) else float("nan"),
         gap=boot.gap,
         n_pre_months=int(len(pre)),
         n_post_months=int(len(post)),
         ic_pre_t=float(ir * np.sqrt(len(pre))) if np.isfinite(ir) else float("nan"),
-        ic_pre_ir_ann=float(ir * np.sqrt(_MONTHS_PER_YEAR)) if np.isfinite(ir) else float("nan"),
+        ic_pre_ir_ann=float(ir * np.sqrt(_MONTHS_PER_YEAR))
+        if np.isfinite(ir)
+        else float("nan"),
         welch_t=t,
         welch_p=p,
         boot_ci_low=boot.ci_low,

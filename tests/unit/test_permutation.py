@@ -41,7 +41,9 @@ def test_exceeds_the_naive_proportion() -> None:
 def test_non_finite_draws_are_dropped_not_counted() -> None:
     clean = np.array([0.0, 1.0, 2.0])
     dirty = np.array([0.0, 1.0, 2.0, np.nan, np.inf])
-    assert permutation_p_value(1.5, dirty) == pytest.approx(permutation_p_value(1.5, clean))
+    assert permutation_p_value(1.5, dirty) == pytest.approx(
+        permutation_p_value(1.5, clean)
+    )
 
 
 def test_lower_tail_is_available_and_symmetric() -> None:

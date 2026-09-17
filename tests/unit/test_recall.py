@@ -24,11 +24,14 @@ from llm_leakage.experiment.recall_test import (
 )
 
 
-def _months(window: str, tp: int, tn: int, fp: int, fn: int, k: int) -> list[MonthResult]:
+def _months(
+    window: str, tp: int, tn: int, fp: int, fn: int, k: int
+) -> list[MonthResult]:
     return [
         MonthResult(f"2021-{i + 1:02d}", window, tp, tn, fp, fn, abs_err_sum=0.0)
         for i in range(k)
     ]
+
 
 _UNIVERSE = ("AAA", "BBB", "CCC", "DDD", "EEE", "FFF")
 

@@ -7,24 +7,35 @@ name = "llm-alpha-leakage"
 version = "0.1.0"
 description = "Benchmark separating LLM stock-prediction skill from training-data memorisation"
 readme = "README.md"
-requires-python = ">=3.11"
+# 3.12, not 3.11. The floor was previously 3.11, but the environment, the venv
+# and CI have always run 3.12, scipy 1.18 requires 3.12, and no 3.11 run was ever
+# exercised. Declaring a floor nobody tests is a claim the project cannot back.
+requires-python = ">=3.12"
 license = { text = "MIT" }
 
 # Deps are pinned exactly: the leakage statistic must be reproducible across
 # machines and re-runs, and silent upstream changes (e.g. yfinance schema, a new
 # OpenAI SDK surface) would invalidate a pre-registered run.
+# Only one SDK is needed. Every registered provider, Google included, serves an
+# OpenAI-compatible Chat Completions endpoint, so OpenAICompatClient reaches all
+# of them; the provider-specific google-genai and groq SDKs went out with the
+# clients that used them.
 dependencies = [
     "openai==1.59.7",
-    "google-genai==2.7.0",
-    "groq==1.4.0",
     "pandas==2.2.3",
     "numpy==2.1.3",
     "statsmodels==0.14.4",
+    # Imported directly by experiment/did.py for the Student-t reference
+    # distribution on cluster-robust standard errors. It arrives transitively
+    # through statsmodels, but a direct import belongs in the direct
+    # dependencies: a statsmodels release that repins or drops scipy would
+    # otherwise break the build with no warning.
+    "scipy==1.18.0",
     "yfinance==0.2.50",
     # Browser-impersonating HTTP session. Yahoo intermittently IP-blocks plain
     # requests traffic (empty body -> JSONDecodeError); curl_cffi defeats the
     # fingerprint block and backs both the yfinance session and the direct-chart
-    # fallback in data/prices.py. Additive — it does not change the yfinance pin.
+    # fallback in data/prices.py. Additive: it does not change the yfinance pin.
     "curl_cffi==0.15.0",
     "pyarrow==18.1.0",
     "pyyaml==6.0.2",
@@ -38,7 +49,29 @@ dev = [
     "python-dotenv==1.0.1",
     # Figure generation for the placebo sweep (scripts/placebo_sweep.py).
     "matplotlib==3.10.0",
+    "ruff==0.9.2",
 ]
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+src = ["src", "scripts", "tests"]
+
+[tool.ruff.lint]
+# E,F are the baseline; I keeps imports ordered; UP catches syntax the pinned
+# Python supersedes; B is the bugbear set, which found a live closure-over-loop
+# hazard in scripts/analyse.py; SIM and ARG catch dead branches and dead
+# parameters, one of which was a real unused argument in experiment/did.py;
+# RUF is ruff's own set, including stale noqa directives.
+select = ["E", "F", "I", "UP", "B", "SIM", "ARG", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+# Scripts insert src/ on sys.path before importing the package, so their imports
+# cannot precede that statement.
+"scripts/*.py" = ["E402"]
+# Tests reach into private helpers deliberately, to pin internals that the
+# published numbers depend on.
+"tests/*" = ["ARG001"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -51,7 +84,7 @@ markers = [
 ]
 
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.12"
 strict = true
 files = ["src", "scripts"]
 

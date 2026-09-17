@@ -151,9 +151,9 @@ The month-level direction call barely moves across the cutoff; the cross-section
 Subjects with a panel: `gpt-oss-120b` (2024-06), `llama-3.3-70b-versatile` (2023-12).
 Distinct documented cutoffs: **2**.
 
-- `ic_2w`: **not identified** — 0 identifying months.
-- `template`: **not identified** — 0 identifying months.
-- `refused`: **not identified** — 0 identifying months.
+- `ic_2w`: **not identified**, 0 identifying months.
+- `template`: **not identified**, 0 identifying months.
+- `refused`: **not identified**, 0 identifying months.
 
 <!-- RESULTS_END -->
 
