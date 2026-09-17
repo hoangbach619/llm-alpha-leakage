@@ -78,18 +78,18 @@ specific and instructive reason.
 
 A pooled sign score adds together two components that behave differently:
 
-- the **level** call — whether the model says the market rose that month, which
+- the **level** call, whether the model says the market rose that month, which
   is common to all $N$ names; and
-- the **cross-section** — how the model orders the names *within* the month.
+- the **cross-section**, how the model orders the names *within* the month.
 
 Pooling reports their sum. Measured separately, the model's month-level
-direction call is 0.708 accurate before the cutoff and 0.680 after it — near
+direction call is 0.708 accurate before the cutoff and 0.680 after it, near
 enough identical, and therefore a stale *"stocks usually go up"* prior rather
 than a memory. Every bit of the memorisation sits in the cross-section.
 
 The consequence is not only that v1 understated the effect. It **misattributed**
 it. A reader of the v1 result would conclude that the model coarsely remembers
-market direction, and would further conclude — reasonably — that a market-neutral
+market direction, and would further conclude, reasonably, that a market-neutral
 strategy is therefore safe. Both conclusions are wrong.
 
 ## Design {#sec-design}
@@ -117,7 +117,7 @@ run:
 Each subject's pre/post labels are then derived from *its own* documented cutoff.
 The three-month buffer reproduces v1's 90-day buffer exactly: for the December
 2023 cutoff it yields a pre window ending 2023-09 and a post window starting
-2024-04 — the same boundaries v1 registered by hand. This is asserted as a
+2024-04, the same boundaries v1 registered by hand. This is asserted as a
 regression test (`tests/unit/test_grid.py`), because if it ever fails the v1 and
 v2 numbers are no longer computed on the same months.
 
@@ -161,7 +161,7 @@ v1's forecast-framed ranking task.
 ### Data hygiene {#sec-data}
 
 Prices are point-in-time adjusted closes. Monthly returns are month-end over
-prior month-end — the conventional figure a model would have encountered in
+prior month-end, the conventional figure a model would have encountered in
 training. A per-ticker `available_from` mask drops a name from a month it did
 not yet trade in, guarding survivorship. No backward filling is applied anywhere.
 
@@ -193,7 +193,7 @@ month is a monotone shift, so it cannot change ranks. `raw` and `xs` therefore
 give *identical* Spearman ICs and identical portfolio weights. They differ only
 in which realised return the book is paid on. The contrast that separates level
 from cross-section is between pooled sign accuracy (v1) and the cross-sectional
-IC — not between `raw` and `xs`.
+IC, not between `raw` and `xs`.
 
 ### Where the memory lives {#sec-where}
 
@@ -215,8 +215,8 @@ market" phenomenon that neutrality defends against.
 This is the subtlest choice in the codebase and getting it wrong inverts a
 conclusion.
 
-A model with a standing tilt — a permanent preference for mega-cap technology,
-say — scores a high IC in any period where that tilt happened to pay, with no
+A model with a standing tilt, say a permanent preference for mega-cap
+technology, scores a high IC in any period where that tilt happened to pay, with no
 month-specific memory whatsoever. Separating the two requires removing each
 name's own average and asking what survives. The question is: *over what stretch*
 should the name average be taken?
@@ -261,9 +261,9 @@ stays whole. `gpt-oss-120b` is consequently not segmented.
 
 **Interpretation.** The effective contamination boundary precedes the documented
 cutoff by roughly a year. That is what one expects if retrospective commentary
-about a month — the annual reviews, the datasets, the "year in markets" pieces
-that make a month's cross-section memorable — is mostly written well after the
-month itself. A December 2023 corpus is rich in retrospectives of 2021–22 and
+about a month (the annual reviews, the datasets, the "year in markets" pieces
+that make a month's cross-section memorable) is mostly written well after the
+month itself. A December 2023 corpus is rich in retrospectives of 2021 to 2022 and
 thin on 2023.
 
 ## Economic translation {#sec-portfolio}
@@ -277,7 +277,7 @@ Construction is deliberately the dullest available, so nothing can be blamed on
 portfolio engineering: rank the cross-section, centre the ranks to zero net
 exposure, scale to gross exposure 2.0, hold one month, rebalance. No optimiser,
 no shrinkage, no leverage target, no transaction costs. Costs are omitted on
-purpose — including them would only *reduce* the in-window Sharpe, and the point
+purpose: including them would only *reduce* the in-window Sharpe, and the point
 is that the in-window Sharpe is spurious to begin with.
 
 | Window | Months | Mean/mo | Ann. return | Vol/mo | Sharpe | Max DD | Hit rate |
@@ -341,7 +341,8 @@ Some models skip the inference and say so. `gpt-oss-120b` declines outright:
 
 This is the most direct detector available and needs no statistics at all. It
 also carries the practical point of the whole benchmark. A model that refuses
-cannot be used to build a contaminated backtest — there is nothing to backtest.
+cannot be used to build a contaminated backtest, because there is nothing to
+backtest.
 The risk is concentrated entirely in models that answer anyway.
 
 Llama 3.3 70B refused **nothing**: all 49 months answered with confident,
@@ -356,10 +357,33 @@ For such a model, refusal *is* the detector.
 
 ## Inference {#sec-inference}
 
+### Resampling counts and the p-value estimator {#sec-estimator}
+
+Every permutation test in the package draws 10,000 replicates, fixed as a module
+constant rather than exposed as a command-line flag. An earlier version made it
+configurable, and the published artefacts were generated at a value other than
+the documented default, so a reader running the pipeline as written did not
+reproduce them. Nothing about that was visible in the output.
+
+Permutation p-values use the add-one estimator of Phipson and Smyth (2010):
+
+$$\hat{p} = \frac{1 + \#\{b : T_b \geq T_{\text{obs}}\}}{1 + N}.$$
+
+The naive proportion can return exactly zero, which asserts that no permutation
+of the data could match the observed statistic; no finite resampling scheme
+supports that. Clamping the proportion at $1/N$ afterwards, which the code
+previously did, yields a value that reads as a point estimate and is really a
+floor. The changepoint test reported $p = 0.010$ on 100 replicates for precisely
+that reason, and at the full count it reports 0.001.
+
+At 10,000 replicates the Monte Carlo standard error is 0.0006 at $p = 0.004$ and
+0.0017 at $p = 0.03$, so p-values are reported to three decimal places and any
+value at the estimator's resolution is printed as an inequality.
+
 ### Moving-block bootstrap {#sec-bootstrap}
 
-Monthly series of this kind are serially dependent — a regime persists for
-several months — so an iid bootstrap or a naive two-sample $t$ understates the
+Monthly series of this kind are serially dependent, since a regime persists for
+several months, so an iid bootstrap or a naive two-sample $t$ understates the
 standard error. Gaps are tested by resampling contiguous blocks (length 3
 $\approx n^{1/3}$, 10,000 replicates, seed 42). A $p$-value is never reported as
 exactly zero; the resolution floor is $1/n_{\text{rep}}$.
@@ -371,7 +395,7 @@ of number that survives into a results table unnoticed.
 
 ### Counterfactual-date ablation {#sec-cfdate}
 
-The sharpest test of month binding, and it costs nothing — it re-scores cached
+The sharpest test of month binding, and it costs nothing, because it re-scores cached
 responses. Score month $M$'s answer against a *different* month's realised
 returns, over derangements of the month labels (rejection-sampled so no month
 keeps its own returns; a "shuffled" set containing true pairings would bias the
@@ -385,7 +409,7 @@ correspondence between entity and date is broken.
 
 Pre-cutoff, the model's answer for a given month is informative about that month
 and about no other. Post-cutoff there is no date binding at all. Note also the
-null's dispersion: 0.065 pre against 0.018 post — mismatched pairings vary
+null's dispersion: 0.065 pre against 0.018 post. Mismatched pairings vary
 pre-cutoff because the answers vary, and barely vary post-cutoff because they are
 a template. The collapse shows up even in the null.
 
@@ -424,7 +448,7 @@ effects the comparison is *within* a month:
 
 $$y_{m,t} = \alpha_m + \gamma_t + \beta\,\mathrm{Pre}_{m,t} + \varepsilon_{m,t}$$
 
-$\gamma_t$ absorbs everything common to a month — regime, dispersion, how
+$\gamma_t$ absorbs everything common to a month: regime, dispersion, how
 rankable the cross-section was. A period effect can no longer masquerade as
 leakage. The design runs on three outcomes, one of which (`template`) and another
 of which (`refused`) require no returns at all.
@@ -434,7 +458,7 @@ each is a trap.
 
 **Two subjects can never identify it.** With exactly two subjects, every month in
 which they disagree has the later-cutoff model inside its window and the earlier
-outside — always, by construction. On that sample $\mathrm{Pre}$ is a relabelling
+outside, always, by construction. On that sample $\mathrm{Pre}$ is a relabelling
 of model identity, collinear with the model fixed effect. Least squares still
 returns a number and that number is meaningless. `did_estimate` regresses the
 treatment indicator on the fixed effects and refuses at $R^2 \geq 0.999$.
@@ -443,7 +467,7 @@ treatment indicator on the fixed effects and refuses at $R^2 \geq 0.999$.
 all subjects share a label, $\mathrm{Pre}$ is collinear with that month's dummy.
 Leaving those rows in makes the design rank deficient, and the minimum-norm
 least-squares solution smears the treatment coefficient across collinear dummies
-— biasing both the estimate and the placebo distribution it is compared against.
+which biases both the estimate and the placebo distribution it is compared against.
 Dropping them also makes the effective sample explicit.
 
 **The wild cluster bootstrap is degenerate here.** The usual few-clusters
@@ -451,8 +475,8 @@ correction resamples cluster-level weights, but the clusters are months and the
 regression already carries month fixed effects, which absorb exactly the
 variation the weights perturb. It was removed in favour of the placebo-cutoff
 randomisation, which is the design-appropriate null. Simulation confirms the
-month-clustered SE is optimistic — mean reported SE 0.040 against a true
-estimator dispersion of 0.067 — which is asserted as a test.
+month-clustered SE is optimistic, at a mean reported SE of 0.040 against a true
+estimator dispersion of 0.067. This is asserted as a test.
 
 **Current status: not identified.** Llama 3.3 (2023-12) and gpt-oss-120b
 (2024-06) have *nested*, not crossing, windows. There is no month where one is
@@ -460,7 +484,7 @@ pre-cutoff and the other post, so there are **zero** identifying months and the
 estimator correctly refuses.
 
 Completing it requires 19 further Gemini 2.5 Flash months (2024-06 → 2025-12),
-which would supply 7 identifying months — of which only one (2024-10) is
+which would supply 7 identifying months, of which only one (2024-10) is
 three-way and therefore breaks the collinearity. That subject's free tier caps at
 20 requests per day, so it is one day of quota away, not a redesign. Even then
 the design would rest on a single three-way month and should be read as a
@@ -517,10 +541,40 @@ memorised cross-section. A practitioner can therefore hold a badly contaminated
 model, measure it under a forecast framing, and find it clean. `stats/leakage.py`
 is retained in the codebase for this reason.
 
+## What the artefacts contain {#sec-artefacts}
+
+Every quantity quoted in this document is emitted by `scripts/analyse.py` into
+`results/v2/<subject>.json`. That was not true of an earlier draft: the
+month-level direction accuracy, the segment table under the `xs` and
+window-level `2w` scorings, and the within-segment repetition were computed for
+the text and never written anywhere, so a reader could not check them. They now
+appear as `level_call`, `ic_by_segment` and `repetition_by_segment`.
+
+The artefact also records the `segments` map, the month-by-month labelling the
+analysis used. The panel parquet stores the unrefined `pre`/`post` labels,
+because the refinement depends on a changepoint located at analysis time, and
+without the map the segment table would be one undocumented step away from the
+committed data.
+
+One number in this document is a property of the estimator rather than a
+measurement on the data: the simulation in @sec-did showing that the
+month-clustered standard error understates the estimator's dispersion. It is
+produced by `test_cluster_se_understates_the_true_sampling_error` in
+`tests/unit/test_did.py`, on synthetic panels with a known coefficient, and is
+cited as such rather than reported alongside the empirical results.
+
 ## Reproducibility {#sec-repro}
 
-`SEED = 42`, single-threaded, pinned dependencies, full type hints
-(`mypy --strict`, 39 files), 96 unit tests with no network access.
+`SEED = 42`, single-threaded, pinned dependencies with a `uv.lock` lockfile, full
+type hints (`mypy --strict`), `ruff` clean, and 103 unit tests with no network
+access.
+
+`make verify` is the gate. It runs the tests, the type check and the linters,
+then strips every API key from the environment, regenerates the artefacts, the
+README results block and the paper's macros, and fails if any committed file
+differs from what was produced. Continuous integration runs the same sequence.
+The check was validated by injecting a false information coefficient into an
+artefact and confirming that it fails with the offending diff.
 
 Responses are cached on disk keyed by SHA-256 of (model, prompt, system prompt).
 `scripts/analyse.py` regenerates every published number **offline**, with no API
@@ -536,9 +590,21 @@ That justification held only while every subject was still served. With
 the registered result, and a gitignored cache would have made the headline
 finding unreproducible by anyone, including its author.
 
+## AI-use disclosure {#sec-ai}
+
+The codebase and the analysis pipeline were written with substantial assistance
+from an AI coding assistant (Claude). The research question, the experimental
+design, the choice of statistics and the interpretation of results are the
+author's. The assistant wrote and refactored code, proposed diagnostics, and
+found several defects in an earlier version of this analysis, among them the
+permutation p-value reported at its resolution floor (@sec-estimator) and the
+window-level demeaning that misclassified the late pre-cutoff segment
+(@sec-segment). Every statistical claim here was verified against regenerated
+artefacts.
+
 ## Relationship to v1 {#sec-relationship}
 
-v1 — code, paper and results — is preserved at git tag `v1-pooled-sign`. Its
+v1, its code, paper and results alike, is preserved at git tag `v1-pooled-sign`. Its
 headline finding (balanced accuracy 0.611 vs 0.494, $p = 0.013$) is reproduced
 exactly by the v2 pipeline and is now understood as a diluted, partly
 misattributed view of the cross-sectional effect documented here: it mixes the

@@ -1,0 +1,55 @@
+cff-version: 1.2.0
+message: If you use this benchmark or its data, please cite it as below.
+title: >-
+  llm-alpha-leakage: measuring training-data contamination in LLM equity signals
+abstract: >-
+  A benchmark that separates an LLM's apparent stock-ranking skill from recall of
+  its training data. Scores a from-memory recall probe cross-sectionally on a
+  pre-registered monthly grid, translates the leakage into information-coefficient
+  and Sharpe-ratio terms, and supplies two detectors that need no realised
+  returns: month-to-month repetition of the model's own ranking, and refusal rate.
+  A controlled replication and extension of Didisheim, Fraschini and Somoza (2025).
+type: software
+authors:
+  - family-names: Nguyen
+    given-names: Bach
+    affiliation: Imperial College Business School
+    email: bachngn169@gmail.com
+repository-code: https://github.com/hoangbach619/llm-alpha-leakage
+license: MIT
+version: 2.0.0
+date-released: "2026-09-17"
+keywords:
+  - large language models
+  - data contamination
+  - look-ahead bias
+  - model risk
+  - backtest evaluation
+  - quantitative finance
+references:
+  - type: article
+    title: AI's predictable memory in financial analysis
+    authors:
+      - family-names: Didisheim
+        given-names: Antoine
+      - family-names: Fraschini
+        given-names: Martina
+      - family-names: Somoza
+        given-names: Luciano
+    journal: Economics Letters
+    volume: 256
+    year: 2025
+    doi: 10.1016/j.econlet.2025.112602
+  - type: article
+    title: >-
+      Permutation P-values Should Never Be Zero: Calculating Exact P-values When
+      Permutations Are Randomly Drawn
+    authors:
+      - family-names: Phipson
+        given-names: Belinda
+      - family-names: Smyth
+        given-names: Gordon K.
+    journal: Statistical Applications in Genetics and Molecular Biology
+    volume: 9
+    year: 2010
+    doi: 10.2202/1544-6115.1585

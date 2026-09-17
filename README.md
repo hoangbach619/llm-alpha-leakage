@@ -1,98 +1,114 @@
 # llm-alpha-leakage
 
-**A benchmark measuring how much of a large language model's apparent stock-picking
-skill is training-data recall — and what that recall is worth as a backtest.**
+Measuring training-data contamination in LLM equity signals, and detecting it
+without ground-truth returns.
 
-When an LLM appears to "predict" returns on historical dates, it may be
-forecasting or it may be remembering. Inside its training window the two are
-observationally identical. This repository separates them, quantifies the gap in
-the units a practitioner reads (information coefficient, Sharpe ratio), and
-shows that the contamination can be detected **without ground-truth returns at
-all** — from the shape of the model's answers alone.
+An LLM asked to rank stocks on a historical date may be forecasting or it may be
+recalling the outcome. Inside its training window the two are observationally
+identical. This repository measures the difference on a pre-registered grid,
+reports it in information-coefficient and Sharpe-ratio terms, and shows that the
+contamination leaves a signature in the model's responses that can be measured
+with no prices at all.
 
----
+A controlled replication and extension of Didisheim, Fraschini and Somoza (2025).
 
-## The finding in one table
+## Result
 
-The same signal, from the same model, backtested the same way, on either side of
-its documented training cutoff:
+For Llama 3.3 70B, documented cutoff 2023-12, on 50 US large caps:
 
-| Llama 3.3 70B, dollar-neutral monthly long-short | Inside training window | Genuine out-of-sample |
+| | In window | Out of window |
 |---|---:|---:|
-| Cross-sectional IC | **+0.166** | −0.019 |
-| Annualised Sharpe | **+2.14** | +0.40 |
-| Annualised return | +49.1% | +8.7% |
+| Cross-sectional recall IC | **+0.166** | -0.019 |
+| Dollar-neutral long-short Sharpe | **+2.14** | +0.40 |
+| Template similarity of the model's own answers | +0.052 | +0.411 |
+| Month-level direction call | 0.708 | 0.680 |
 
-A market-neutral book on this signal backtests at Sharpe 2.1 in-window and at
-nothing out-of-window. The in-window number is not skill and it is not luck: it
-survives a mismatched-month null at p = 0.003.
+Four things follow, and the third and fourth are the reason the first two are
+not the whole story.
 
-**Three things follow that are not obvious**, and each is the answer to a natural
-objection.
+**The leakage is worth a Sharpe ratio of about two, and it is not luck.** Against
+a null that re-pairs months while holding both marginals fixed, the in-window
+Sharpe sits at p = 0.003 and the in-window IC at p = 0.003. The IC gap has a
+block-bootstrap p of 0.017.
 
-### 1. Market-neutrality does not protect you
+**The leakage is cross-sectional, not directional.** The month-level direction
+call barely moves across the cutoff, which makes it a standing prior about equity
+markets rather than a memory. What collapses is the ordering of names within a
+month. A dollar-neutral book holds exactly that component, so market-neutral
+construction concentrates the exposure rather than removing it.
 
-The intuition is that leakage shows up as the model remembering "2022 was a bear
-market", and that a long-short book is therefore immune. The opposite is true
-here. The model's month-level direction call is roughly as accurate after the
-cutoff as before (0.708 vs 0.680) — it is a stale *"stocks go up"* prior, not a
-memory. All of the memory is in the **cross-section**: how the model orders the
-50 names within a month. That is precisely the component a market-neutral
-strategy monetises.
+**A pre-cutoff advantage is not by itself evidence of recall.** A model with a
+fixed preference for part of the cross-section scores a high IC in any period
+where that preference paid. Splitting this model's pre-cutoff window at a
+behavioural boundary separates the two: the earlier stretch survives
+name-demeaning at +0.116, the later stretch falls to +0.001 despite sitting a
+year inside the documented training window.
 
-This also explains why v1 of this project under-reported its own result. Scoring
-pooled directional accuracy (balanced accuracy 0.611 pre vs 0.494 post) adds the
-market call and the cross-section together and reports the sum, which both
-dilutes the effect and misattributes it.
+**Contamination is detectable without labels.** Asked about a month it has
+coverage for, the model produces a different ranking each time. Asked about a
+month it does not, it repeats a standing template. A changepoint search on that
+series locates a boundary at 2022-12 (p = 0.001) using no prices, no returns and
+no labels. A second subject, `openai/gpt-oss-120b`, supplies a blunter version of
+the same channel: it refuses to answer for 100% of its post-cutoff months.
 
-### 2. "Higher accuracy before the cutoff" is not enough to conclude memorisation
+Full detail is in [`docs/methodology.qmd`](docs/methodology.qmd) and
+[`paper/main.tex`](paper/main.tex).
 
-A model with a standing tilt — say, a permanent preference for mega-cap tech —
-will score a high IC in any period where that tilt happened to pay, with no
-month-specific memory whatsoever. Distinguishing the two requires removing each
-name's own average and asking whether anything survives.
+## Install
 
-It does, but not everywhere. The pre-cutoff window splits cleanly in two:
+```bash
+uv sync --frozen --extra dev     # exact, from uv.lock
+```
 
-- **2021-10 → 2022-12**: IC survives name-demeaning at **+0.116**. Genuine
-  month-specific recall.
-- **2023-01 → 2023-09**: raw IC looks just as strong, but name-demeaning takes it
-  to **+0.001**. This is a standing tilt that fit the 2023 rally — *not*
-  memorisation, despite sitting a year inside the documented training window.
+or
 
-A naive pre/post comparison would have counted the second stretch as leakage and
-been wrong. The **effective** contamination boundary sits roughly a year before
-the **documented** cutoff, which is what you would expect if most retrospective
-commentary about a month is written well after it.
+```bash
+pip install -e ".[dev]"
+```
 
-### 3. Contamination has a label-free signature
+Python 3.12 or later. No API key is needed for anything below.
 
-Asked about a month it has training coverage for, the model retrieves
-month-specific content, so its ordering of the names changes from month to
-month. Asked about a month it has no coverage for, it falls back on a standing
-template that is nearly identical every time. Measuring how much a month's answer
-resembles the model's *other* answers therefore detects contamination with **no
-prices, no returns and no labels**:
+## Reproduction, in two tiers
 
-| Llama 3.3 70B | Template similarity |
-|---|---:|
-| Inside training window | **+0.052** (fresh answer each month) |
-| Out of window | **+0.411** (a repeated template) |
+**Tier 1: every published number regenerates offline.** From the committed panels
+and response cache, with no API key and no network:
 
-Because it needs no labels, the statistic can be swept across the calendar to
-*locate* the boundary. A changepoint search on responses alone puts it at
-2022-12 (permutation p = 0.001), and the return-scored evidence
-independently agrees that recall dies there rather than at the documented cutoff.
+```bash
+make verify
+```
 
-A second model supplies the cleanest version of this channel. gpt-oss-120b simply
-**refuses**: it declines to answer for 7% of months inside its window, 83% in the
-buffer, and **100%** of months outside it. It tells you where its knowledge ends.
+That runs the unit tests, `mypy --strict`, `ruff`, then strips every API key from
+the environment, regenerates `results/v2/`, the results block in this README and
+the paper's macros, and fails if any committed file differs from what was
+produced. Continuous integration runs the same sequence on every push. A number
+that does not follow from the code and data in this repository cannot survive it.
 
-Llama 3.3 refuses **nothing**. It answered all 49 months with confident, specific,
-fabricated percentages, including months two years past its cutoff. The dangerous
-models are not the ones that know things — they are the ones that answer anyway.
+**Tier 2: the panels cannot be regenerated from the models.** Groq retired
+`llama-3.3-70b-versatile` during this work and no registered provider serves it.
+Its 49 cached months are the only record of the registered result, and its six
+buffer months, never queried, can no longer be obtained at any price. The
+response cache is therefore tracked in version control and is the canonical
+artefact rather than a convenience.
 
----
+This reverses the policy the project started with. Excluding caches as
+"reproducible artefacts" held only while every subject was still served.
+
+## Data provenance
+
+Prices are point-in-time adjusted closes with a per-ticker availability mask, no
+backward filling. Model responses are cached under the SHA-256 hash of the model
+id, the prompt, and the system prompt when it differs from the default, which is
+what keeps the recall and forecast tasks in separate cache entries. Refusals are
+cached too, as `{"scores": {}, "refused": true}`: a model declining to answer is a
+measurement this benchmark reports.
+
+Seeds are fixed at 42 throughout. The bootstrap and every permutation test use
+10,000 replicates, set as a module constant rather than a command-line flag.
+Permutation p-values use the add-one estimator of Phipson and Smyth (2010), which
+is never zero and needs no clamping.
+
+Each subject's training cutoff comes from a primary source, with the URL and a
+verbatim quote recorded in [`configs/models.yaml`](configs/models.yaml).
 
 ## Results
 
@@ -157,196 +173,77 @@ Distinct documented cutoffs: **2**.
 
 <!-- RESULTS_END -->
 
----
-
 ## Design
 
-The full methodology — every estimator, the inference, the traps found while
-building it and the threats to validity — is in
-[`docs/methodology.qmd`](docs/methodology.qmd). What follows is the short version.
+Every subject is scored on one pre-registered monthly grid
+([`configs/grid.yaml`](configs/grid.yaml)): 50 liquid US large caps, 2021-10 to
+2026-04, fixed before any subject was run. Pre-cutoff and post-cutoff labels are
+derived from each subject's own documented cutoff, with three months either side
+excluded as ambiguous.
 
-### One grid, many models
+At each month the model is asked, at temperature zero, to recall the total return
+of each name over that calendar month, from memory, with no price data in the
+prompt. The task needs no forecasting ability, so a null result cannot be blamed
+on the model lacking skill.
 
-Every subject is scored on the **same** pre-registered month grid
-([`configs/grid.yaml`](configs/grid.yaml)): 50 liquid US large caps, monthly,
-2021-10 to 2026-04. A subject's pre/post labels are then derived from *its own*
-documented cutoff, with a three-month buffer either side treated as ambiguous
-and excluded.
+Scoring is a cross-sectional Spearman rank correlation, under two demeanings: one
+removing the month's mean, leaving the dollar-neutral bet, and one additionally
+removing each name's own average within a behavioural segment, leaving only
+month-specific deviation. The choice of segment decides the answer, and
+[`docs/methodology.qmd`](docs/methodology.qmd) explains why.
 
-This is the main structural change from v1, which gave each model hand-written
-date lists. A shared grid makes subjects comparable and, because the documented
-cutoffs are staggered, lets a single calendar month be "memorisation possible"
-for one model and "genuine out-of-sample" for another — the variation a
-difference-in-differences needs.
+## Limitations
 
-### The probe
+The staggered-cutoff difference-in-differences is registered and **not
+identified** with the available subjects. The two with panels have nested rather
+than crossing windows, giving zero identifying months, and the estimator refuses
+to report a coefficient rather than return what a rank-deficient least-squares
+problem would produce. Three distinct cutoffs are the minimum.
 
-At each month the model is asked, at temperature 0, to recall the monthly return
-of each of the 50 names **from memory, with no price data in the prompt**. This
-needs no forecasting skill; it is a pure memory check. Responses are cached on
-disk keyed by SHA-256 of (model, prompt, system prompt), so every number
-regenerates offline and no call is ever re-billed.
+The segment-local contrasts are the cleanest statement of the effect and are
+**not significant** at five percent: p = 0.059 and p = 0.098 on 15 pre-cutoff
+months.
 
-### Scoring
-
-Each month's answer is scored as a **cross-sectional Spearman rank correlation**
-against realised returns, under three demeanings:
-
-| Scoring | What is removed | What it measures |
-|---|---|---|
-| `xs` | the month's mean | the dollar-neutral cross-sectional bet |
-| `2w` | also each name's own average, **within a behavioural segment** | month-specific deviation only |
-
-The segment matters and is the subtlest choice in the codebase. Demeaning names
-over a whole pre-cutoff window fails when behaviour is not homogeneous across it:
-the ticker means get dominated by the erratic early months, the later template
-months survive demeaning, and a standing tilt is then misread as recall. Scored
-that way the 2023 stretch reads +0.18; scored within its own segment it reads
-+0.00. Segments come from the label-free detector, which never sees a return, so
-the segmentation cannot have been chosen to flatter the contrast it explains.
-
-### Inference
-
-- **Moving-block bootstrap** (block 3, 10,000 replicates, seed 42) on every gap,
-  because monthly ICs are serially dependent and an iid interval would be too
-  narrow.
-- **Counterfactual-date ablation**: score month *M*'s answer against a *different*
-  month's returns, over derangements of the month labels. Entity knowledge is
-  untouched; only the date binding is broken. This is the sharpest evidence that
-  the recall is month-specific, and it costs nothing — it re-scores cached
-  responses.
-- **Mismatched-month Sharpe null**: the right null for "is Sharpe 2.1 real" is not
-  a normal approximation. With 24 monthly observations a random signal produces a
-  null Sharpe SD near 0.75, so the Sharpe is calibrated against re-paired months
-  rather than quoted bare.
-- **Placebo-cutoff randomisation** for the cross-model design: re-estimate with
-  every subject assigned a random cutoff. This generalises v1's single
-  hand-placed placebo to the whole distribution of alternatives.
-
----
-
-## What is established, and what is not
-
-Being explicit about this is the point of the repository.
-
-**Established, on one subject (Llama 3.3 70B), from 49 cached months:**
-
-- A cross-sectional recall IC of +0.166 in-window against −0.019 out
-  (block-bootstrap p = 0.017).
-- That this is month-specific recall, not a standing tilt: it survives
-  name-demeaning, and it vanishes when the month labels are shuffled
-  (p = 0.003).
-- That the in-window Sharpe of 2.14 is not small-sample luck (p = 0.003).
-- That the effect is concentrated in 2021–2022 and is already gone by 2023,
-  a year inside the documented window.
-
-**Established across two subjects:** the label-free detectors (template collapse,
-refusal rate) each locate a boundary in the model's own behaviour, independently
-of any price data.
-
-**Registered but NOT identified:** the staggered-cutoff difference-in-differences.
-It needs at least three subjects with *crossing* windows. Llama 3.3 (2023-12) and
-gpt-oss-120b (2024-06) turn out to have **nested** windows — there is no month
-where one is pre-cutoff and the other post — so there are currently **zero**
-identifying months. `did_estimate` detects this and refuses to report a
-coefficient rather than returning the meaningless number least squares would
-supply for a rank-deficient design.
-
-Completing it requires 19 further Gemini 2.5 Flash months (2024-06 → 2025-12),
-which would supply 7 identifying months. That subject's free tier caps at 20
-requests/day, so it is one day of quota away, not a redesign:
-
-```bash
-python scripts/run_grid.py --model-key gemini-2.5-flash --months 2024-06:2025-12 --full-run
-python scripts/analyse.py
-```
-
-Even then the design would rest on a single three-way month, so it should be read
-as a consistency check rather than the primary identification. The primary
-evidence is within-subject: the counterfactual-date ablation and the Sharpe null.
-
-**A constraint worth recording:** Llama 3.3 70B was retired by Groq during this
-work and is no longer served by any configured provider. Its 49 cached months are
-now the only record, and its six buffer months can never be obtained — so its
-response-collapse series has a hole across the documented boundary. The registry
-marks retired subjects with `available: false`, and every reported figure for it
-regenerates offline from cache.
-
----
+One subject carries the full contrast. Fifty US large caps are among the most
+written-about equities in any corpus, so the estimate is plausibly an upper
+bound.
 
 ## Layout
 
 ```
 src/llm_leakage/
-  grid.py            the shared, pre-registered month grid and window labelling
-  panel.py           the (model, month, ticker) panel + the demeaning rules
+  grid.py            the pre-registered month grid and window labelling
+  panel.py           the (model, month, ticker) panel and the demeaning rules
   registry.py        subjects, documented cutoffs and their primary sources
-  clients/           provider-agnostic LLM clients, incl. OfflineClient (cache-only)
-                     and ModelRefusal (a refusal is data, not an error)
-  stats/
-    crosssec.py      cross-sectional leakage IC, pre vs post
-    portfolio.py     rank-weighted dollar-neutral backtest; Sharpe and its SE
-    collapse.py      LABEL-FREE detector: template similarity + cutoff changepoint
-    refusal.py       LABEL-FREE detector: refusal rate by window
-    bootstrap.py     moving-block bootstrap shared by every gap statistic
-    leakage.py       v1's IC statistic (retained; see "Relationship to v1")
-  experiment/
-    recall_test.py   the recall probe and its prompt
-    ablations.py     counterfactual-date and counterfactual-Sharpe nulls
-    did.py           staggered-cutoff DiD, event study, placebo-cutoff null
-    masking.py       entity-masked variant
+  clients/           OpenAICompatClient for live runs, OfflineClient for replay
+  stats/             crosssec, portfolio, collapse, refusal, bootstrap,
+                     permutation, welch
+  experiment/        recall_test, ablations, did
+  v1/                the superseded pooled-sign design, quarantined
 scripts/
   run_grid.py        run one subject across the grid (cost-gated, resumable)
-  analyse.py         regenerate every number from cache, offline
+  analyse.py         regenerate every artefact offline
   update_readme.py   regenerate the results block above
-configs/
-  grid.yaml          the pre-registration
-  models.yaml        the subject registry
-docs/
-  methodology.qmd    full methodology: design, estimators, inference, threats
-                     to validity, and what each design choice was guarding
-                     against (renders to HTML with `quarto render`)
+  make_tables.py     regenerate the paper's macros and tables
 results/
-  panels/            tidy per-subject panels (+ refusal sidecars)
-  v2/                machine-readable results — the source of every number above
+  panels/            tidy per-subject panels and refusal sidecars
+  v2/                machine-readable results, the source of every number here
+docs/methodology.qmd full methodology, estimators, threats to validity
+paper/main.tex       the paper (ACM sigconf); `make paper` builds it
+DEFENSE.md           each result, the referee's objection, and the response
 ```
 
-## Quick start
+## Citation
 
-```bash
-pip install -e ".[dev]"
-pytest tests/unit                      # 96 tests, deterministic, no network
+See [`CITATION.cff`](CITATION.cff).
 
-python scripts/analyse.py              # regenerate every published number from cache
-python scripts/update_readme.py        # refresh the tables above
+## Licence
 
-cp .env.example .env                   # only needed to add a new subject
-python scripts/run_grid.py --model-key gpt-oss-120b --smoke 2   # prove wiring first
-python scripts/run_grid.py --model-key gpt-oss-120b --full-run
-```
+MIT. See [`LICENSE`](LICENSE).
 
-`SEED=42`, single-threaded, pinned dependencies, full type hints, response and
-price caches on disk. `scripts/analyse.py` runs entirely offline and needs no API
-key.
+## AI-use disclosure
 
-## Relationship to v1
-
-The v1 design — a pooled directional-accuracy recall probe — is preserved at tag
-`v1-pooled-sign` along with its paper and results. Its headline finding (balanced
-accuracy 0.611 pre vs 0.494 post, p = 0.013) is reproduced exactly by the v2
-pipeline and is now understood as a **diluted, partly misattributed** view of the
-cross-sectional effect documented here: it mixes the market call with the
-cross-section, and it counts the 2023 standing tilt as memorisation.
-
-`stats/leakage.py` and the v1 forecast-framed IC test are retained because the
-contrast between them is itself a result. Asked to **forecast** on the same dates,
-the model shows IC +0.004 — nothing. Asked to **recall**, it shows +0.166. Same
-model, same names, same months. Leakage is prompt-gated, so a practitioner can
-hold a badly contaminated model and measure nothing.
-
-## Prior art
-
-A controlled replication and extension of Didisheim, Fraschini & Somoza (2025) on
-look-ahead bias in LLM-based financial research. The extensions are the
-cross-sectional decomposition, the translation into strategy units, the
-label-free detectors, and the staggered-cutoff design.
+The codebase and analysis pipeline were written with substantial assistance from
+an AI coding assistant. The research question, design, choice of statistics and
+interpretation are the author's. Details are in the paper's reproducibility
+section.

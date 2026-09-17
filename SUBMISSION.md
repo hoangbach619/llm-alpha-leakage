@@ -1,85 +1,72 @@
-# Submission plan and checklists
+# Submission
 
-> **Superseded.** This describes the v1 pooled-sign design. The current
-> cross-sectional design and results are in `README.md`; v1 is preserved at
-> git tag `v1-pooled-sign`. See `docs/methodology.qmd` for what changed.
+Target venue: the ICAIF 2026 workshop on LLMs and Generative AI for Finance.
+Non-archival, ACM `sigconf`.
 
+## Building
 
-Working title: *Separating skill from memory in large language model stock
-prediction: a cutoff-aligned leakage benchmark* (`paper/main.tex`).
+```bash
+make verify   # tests, types, lint, and the offline reproduction check
+make paper    # paper/main.pdf
+```
 
-## Blocking items before any posting
+`make paper` needs `acmart` and its dependencies. On TinyTeX:
 
-- [ ] Multi-model runs (gpt-oss-120b, llama-4-scout): export `TOGETHER_API_KEY`
-      (or `OPENROUTER_API_KEY`); gpt-oss-120b can run on the existing
-      `GROQ_API_KEY` free tier. Then per subject: `--smoke`, cost approval,
-      `--full-run`, and `scripts/placebo_sweep.py`.
-- [ ] Entity-masking run for the registered subject
-      (`scripts/run_masking.py --model-key llama-3.3-70b-versatile`), same gate.
-- [ ] Regenerate everything: `scripts/make_tables.py`, `scripts/update_readme.py`,
-      `latexmk -pdf` in `paper/`; confirm the PDF contains **zero red PENDING
-      markers** (or consciously decide to post with pending multi-model rows
-      and say so in the text).
-- [ ] Decide whether to commit the response cache (`notebooks/cache/`,
-      currently gitignored). The paper claims replicability; the results JSONs
-      are committed, but bit-exact re-derivation from raw responses requires
-      the cache or a rerun against the (deprecable) hosted model.
-- [ ] Final pass: `pytest tests`, `mypy --strict src scripts`, README table
-      regenerated, version tag.
+```bash
+tlmgr install acmart ncctools cmap
+```
 
-## SSRN (FEN)
+The paper compiles to five pages with no errors and no undefined references.
 
-- [ ] Account with author affiliation set.
-- [ ] Abstract page fields: title, abstract (no maths markup), keywords
-      (large language models; look-ahead bias; memorisation; data leakage;
-      return prediction; backtesting), JEL codes (suggest C45, C58, G14, G17).
-- [ ] Network: Financial Economics Network (FEN); suggested eJournals:
-      Econometric Modeling: Capital Markets - Forecasting; Big Data & AI in
-      Finance.
-- [ ] Upload compiled `main.pdf` (SSRN takes PDF only; no source needed).
-- [ ] Link the public code repository in the abstract page notes.
-- [ ] Check SSRN's screening turnaround (typically a few business days) if
-      timing matters for the ICAIF gate.
+## What the paper claims
 
-## arXiv (q-fin.ST, cross-list cs.LG)
+A measurement protocol for training-data contamination in LLM equity signals, and
+two detectors that need no realised returns, demonstrated on one primary subject.
 
-- [ ] Primary category: q-fin.ST (Statistical Finance). Cross-list: cs.LG.
-- [ ] **Endorsement status: UNKNOWN — check early.** q-fin.ST requires
-      endorsement for first-time submitters in the archive; if the account
-      lacks it, identify an endorser (co-author or colleague who has
-      published in q-fin) at least a week before the planned posting.
-- [ ] arXiv takes LaTeX source: upload `main.tex`, `references.bib` (or the
-      generated `main.bbl`), `tables/*.tex`, `figures/*.pdf`. Confirm it
-      compiles on arXiv's TeX Live; `\input` paths are relative and already
-      compatible.
-- [ ] Strip any red PENDING markers before posting (see blocking items).
-- [ ] Licence selection (arXiv non-exclusive licence is the default and
-      fine for later journal submission).
-- [ ] Abstract within arXiv's length limit; no LaTeX macros in the abstract
-      field (the macro-generated numbers must be expanded to literals there —
-      copy them from the compiled PDF, do not retype from memory).
+Headline numbers, all generated from `results/v2/` into `paper/generated/macros.tex`:
 
-## ICAIF 2026 gate
+| Quantity | In window | Out of window |
+|---|---:|---:|
+| Cross-sectional recall IC | +0.166 | -0.019 |
+| Dollar-neutral long-short Sharpe | +2.14 | +0.40 |
+| Template similarity of the model's own answers | +0.052 | +0.411 |
+| Month-level direction call | 0.708 | 0.680 |
 
-- [ ] **Go/no-go decision: 25 July 2026.** Criteria to decide GO: multi-model
-      runs complete (both extension subjects), masking run complete, no
-      PENDING markers, and the cross-model result either confirms the
-      cutoff-alignment prediction or is honestly reportable as mixed.
-- [ ] **Submission deadline: 2 August 2026.**
-- [ ] Reformat to the ICAIF template (ACM `acmart` two-column; page limit per
-      CFP, typically 8-9 pages plus references): the current `article` draft
-      will need cutting, mainly Sections 3-4 condensed and the appendix
-      dropped.
-- [ ] Anonymise for double-blind review if the CFP requires it (it has in
-      past years): remove author block, repository links, and self-identifying
-      references from the submitted version.
-- [ ] If NO-GO: SSRN + arXiv posting proceeds anyway; target the next venue
-      window instead.
+Significance, in the order the paper presents it: counterfactual-date test
+p = 0.003, Sharpe null p = 0.003, full-window IC gap p = 0.017, changepoint
+p = 0.001. The recall against forecast framing contrast is IC +0.166 against
++0.004 on the same subject and months.
 
-## Suggested order of operations
+## What the paper does not claim
 
-1. Complete blocking items (runs + regeneration).
-2. arXiv endorsement check (lead time).
-3. Post to SSRN and arXiv in the same week.
-4. ICAIF go/no-go on 25 July 2026; if GO, cut the ACM version and submit by
-   2 August 2026.
+The staggered-cutoff difference-in-differences is registered and not identified
+on the available subjects, and the paper says so with the reason. The
+segment-local contrasts, which are the cleanest statement of the effect, are not
+significant at five percent (p = 0.059 and p = 0.098 on 15 pre-cutoff months) and
+are reported that way. One subject carries the full contrast. No general claim
+about language models is made, and no trading strategy is proposed.
+
+## Pre-submission checklist
+
+- [x] Every number generated from artefacts; no hand-typed statistic in the text
+- [x] `make verify` passes, including the offline reproduction check
+- [x] Paper compiles with zero errors and no undefined references or citations
+- [x] AI-use disclosure present, in the reproducibility section
+- [x] Limitations state the unidentified design, the power limits, the single
+      primary subject and the cache provenance
+- [x] No API keys in the working tree or in any commit reachable from any ref
+- [x] Licence file present and consistent with `pyproject.toml`
+- [ ] Anonymise for review if the workshop requires it (currently author-visible)
+- [ ] Page limit confirmed against the workshop call
+- [ ] Camera-ready template confirmed (`sigconf` assumed)
+
+## Repository state at submission
+
+Primary subject `llama-3.3-70b-versatile` was retired by its provider during this
+work. Its 49 cached months are the only record, its six buffer months cannot be
+obtained, and the response cache is therefore tracked in version control and is
+the canonical artefact. `results/v2/` regenerates from it offline with no API key.
+
+The v1 pooled-sign design is preserved at tag `v1-pooled-sign` and its code is
+quarantined under `src/llm_leakage/v1/`. The paper cites its forecast-framed run
+for the framing contrast.
