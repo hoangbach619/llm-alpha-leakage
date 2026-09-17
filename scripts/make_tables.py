@@ -1,544 +1,385 @@
-"""Generate every LaTeX table, macro and figure include for the paper.
+"""Generate the paper's LaTeX macros and table bodies from results/v2/.
 
-Single source of truth for the paper's numbers: this script reads the model
-registry, the locked window configs, and every machine-readable result under
-results/ (results/<key>.json, results/placebo_<key>.json,
-results/masking_<key>.json), and emits paper/tables/*.tex plus a macro file
-consumed by the prose. NOTHING numeric in the paper is hand-typed:
+The paper contains no hand-typed statistic. Every number reaches main.tex as a
+``\\newcommand`` defined here from the machine-readable artefacts, so the text
+cannot drift from the run that produced it, and a value that is absent renders as
+a visible ``??`` marker rather than as a plausible-looking number.
 
-* a result that exists renders as a formatted number;
-* a result that does not exist yet renders as a visible red
-  ``\\todo{PENDING: <command to produce it>}``.
+Two conventions are enforced here rather than in the prose.
 
-Output is deterministic (no timestamps), so regenerating with unchanged
-inputs is byte-stable.
+Resampling p-values print to three decimals. At 10,000 replicates the Monte Carlo
+standard error is 0.0006 at p = 0.004 and 0.0017 at p = 0.03, so a fourth decimal
+would assert precision the resampling does not have.
+
+Any p-value at or below the estimator's resolution is printed as an inequality.
+The add-one estimator bottoms out at 1/(1+N), and a reader is entitled to know
+when a printed value is a bound rather than a point estimate.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
-import shutil
+import math
 import sys
 from pathlib import Path
 from typing import Any
 
-from llm_leakage.config import load_config
-from llm_leakage.registry import ModelSpec, load_registry
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-_ROOT = Path(__file__).resolve().parent.parent
+from llm_leakage.stats.permutation import N_PERMUTATIONS
 
-# Display order of subjects in every cross-model table.
-_SUBJECT_ORDER = ["llama-3.3-70b-versatile", "gpt-oss-120b", "llama-4-scout"]
+# Subjects, in the order the paper introduces them, with their macro prefixes.
+PRIMARY = "llama-3.3-70b-versatile"
+SECONDARY = "gpt-oss-120b"
+PREFIXES = {PRIMARY: "Llama", SECONDARY: "Oss"}
 
-_DETAIL_METRICS = [
-    ("balanced_accuracy", "Balanced accuracy"),
-    ("mcc", "Matthews correlation"),
-    ("hit_rate", "Hit rate"),
-    ("abs_error", "Absolute error (pct pts)"),
-]
+# Smallest p the add-one estimator can return at the configured replicate count.
+P_FLOOR = 1.0 / (1.0 + N_PERMUTATIONS)
 
-
-def _config_path(key: str) -> Path:
-    # The registered Llama run predates the <key>.yaml naming convention.
-    if key == "llama-3.3-70b-versatile":
-        return _ROOT / "configs" / "groq.yaml"
-    return _ROOT / "configs" / f"{key}.yaml"
+MISSING = r"\textbf{??}"
 
 
-def _slug(key: str) -> str:
-    """LaTeX-safe file/macro fragment: letters and digits only."""
-    return "".join(c for c in key if c.isalnum())
+def _num(value: Any, spec: str = ".3f") -> str:
+    """Format a number, or a visible marker when it is absent."""
+    if value is None or (isinstance(value, float) and math.isnan(value)):
+        return MISSING
+    return format(float(value), spec)
 
 
-# LaTeX command names allow letters only, so each subject gets a short fixed
-# prefix; the prose reads \llamaBApre rather than a spelled-out model id.
-_MACRO_PREFIX = {
-    "llama-3.3-70b-versatile": "llama",
-    "gpt-oss-120b": "gptoss",
-    "llama-4-scout": "scout",
-}
+def _pval(value: Any) -> str:
+    """Format a resampling p-value, as an inequality when it sits at the floor."""
+    if value is None or (isinstance(value, float) and math.isnan(value)):
+        return MISSING
+    p = float(value)
+    if p <= P_FLOOR:
+        return f"< {P_FLOOR:.4f}"
+    return f"{p:.3f}"
 
 
-def _macro_slug(key: str) -> str:
-    return _MACRO_PREFIX[key]
+def _pct(value: Any, spec: str = ".0f") -> str:
+    if value is None or (isinstance(value, float) and math.isnan(value)):
+        return MISSING
+    return format(float(value) * 100.0, spec) + r"\%"
 
 
-def _tex_escape(text: str) -> str:
-    for char, repl in (
-        ("\\", r"\textbackslash{}"),
-        ("&", r"\&"),
-        ("%", r"\%"),
-        ("#", r"\#"),
-        ("_", r"\_"),
-        ("$", r"\$"),
+def _macro(name: str, body: str) -> str:
+    return f"\\newcommand{{\\{name}}}{{{body}}}"
+
+
+def _get(payload: dict[str, Any], *keys: str) -> Any:
+    """Walk a nested path, returning None rather than raising on a gap."""
+    node: Any = payload
+    for key in keys:
+        if not isinstance(node, dict) or key not in node:
+            return None
+        node = node[key]
+    return node
+
+
+def _segment(payload: dict[str, Any], name: str) -> dict[str, Any]:
+    for row in payload.get("ic_by_segment") or []:
+        if isinstance(row, dict) and row.get("segment") == name:
+            return dict(row)
+    return {}
+
+
+def _subject_macros(payload: dict[str, Any], prefix: str) -> list[str]:
+    """Every macro for one subject."""
+    out: list[str] = []
+    a = out.append
+
+    a(_macro(f"{prefix}Cutoff", str(payload.get("documented_cutoff", MISSING))))
+    a(
+        _macro(
+            f"{prefix}ModelId",
+            str(payload.get("model_id", MISSING)).replace("_", r"\_"),
+        )
+    )
+
+    # Cross-sectional leakage, the headline statistic.
+    for key, tag in (
+        ("xs", "IC"),
+        ("2w", "ICTwoW"),
+        ("2w_deep", "ICTwoWDeep"),
+        ("xs_deep", "ICDeep"),
     ):
-        text = text.replace(char, repl)
-    return text
+        ic = _get(payload, "ic", key) or {}
+        a(_macro(f"{prefix}{tag}Pre", _num(ic.get("ic_pre"), "+.3f")))
+        a(_macro(f"{prefix}{tag}Post", _num(ic.get("ic_post"), "+.3f")))
+        a(_macro(f"{prefix}{tag}Gap", _num(ic.get("gap"), "+.3f")))
+        a(_macro(f"{prefix}{tag}P", _pval(ic.get("boot_p_value"))))
+        a(_macro(f"{prefix}{tag}CILo", _num(ic.get("boot_ci_low"), "+.3f")))
+        a(_macro(f"{prefix}{tag}CIHi", _num(ic.get("boot_ci_high"), "+.3f")))
+        a(_macro(f"{prefix}{tag}NPre", str(ic.get("n_pre_months", MISSING))))
+        a(_macro(f"{prefix}{tag}NPost", str(ic.get("n_post_months", MISSING))))
 
+    # The portfolio translation.
+    for window in ("pre", "post"):
+        side = _get(payload, "backtest", "raw", window) or {}
+        tag = window.capitalize()
+        a(_macro(f"{prefix}Sharpe{tag}", _num(side.get("sharpe"), "+.2f")))
+        a(_macro(f"{prefix}SharpeSE{tag}", _num(side.get("sharpe_se"), ".2f")))
+        a(_macro(f"{prefix}AnnRet{tag}", _num(side.get("ann_return_pct"), "+.1f")))
+        a(_macro(f"{prefix}Mean{tag}", _num(side.get("mean_monthly_pct"), "+.2f")))
+        a(_macro(f"{prefix}Vol{tag}", _num(side.get("vol_monthly_pct"), ".2f")))
+        a(_macro(f"{prefix}DD{tag}", _num(side.get("max_drawdown_pct"), ".1f")))
+        a(_macro(f"{prefix}Hit{tag}", _num(side.get("hit_rate"), ".2f")))
+        a(_macro(f"{prefix}NMonths{tag}", str(side.get("n_months", MISSING))))
+        twow = _get(payload, "backtest", "2w", window) or {}
+        a(_macro(f"{prefix}SharpeTwoW{tag}", _num(twow.get("sharpe"), "+.2f")))
 
-def _fmt(value: float, nd: int = 4) -> str:
-    return f"{value:.{nd}f}"
-
-
-def _pending(command: str) -> str:
-    return r"\todo{PENDING: " + _tex_escape(command) + "}"
-
-
-def _load_json(path: Path) -> dict[str, Any] | None:
-    if not path.exists():
-        return None
-    payload: dict[str, Any] = json.loads(path.read_text())
-    return payload
-
-
-def _short_name(spec: ModelSpec) -> str:
-    return _tex_escape(spec.key)
-
-
-# --- table emitters -------------------------------------------------------
-
-
-def _subjects_table(registry: dict[str, ModelSpec]) -> str:
-    lines = [
-        r"\begin{tabular}{lllrl}",
-        r"\toprule",
-        r"Subject & Hosted id & Provider & Params (B) & Licence \\",
-        r"\midrule",
-    ]
-    for key in _SUBJECT_ORDER:
-        spec = registry[key]
-        lines.append(
-            f"{_short_name(spec)} & {_tex_escape(spec.model_id)} & "
-            f"{_tex_escape(spec.provider)} & {spec.parameters_b:g} & "
-            f"{_tex_escape(spec.licence)} \\\\"
-        )
-    lines += [r"\bottomrule", r"\end{tabular}"]
-    return "\n".join(lines) + "\n"
-
-
-def _windows_table() -> str:
-    lines = [
-        r"\begin{tabular}{llcc}",
-        r"\toprule",
-        r"Subject & Documented cutoff & Pre window & Post window \\",
-        r"\midrule",
-    ]
-    for key in _SUBJECT_ORDER:
-        cfg = load_config(_config_path(key))
-        pre = cfg.pre_cutoff_dates
-        post = cfg.post_cutoff_dates
-        lines.append(
-            f"{_tex_escape(key)} & {cfg.training_cutoff.isoformat()} & "
-            f"{len(pre)} months, {pre[0].isoformat()} to {pre[-1].isoformat()} & "
-            f"{len(post)} months, {post[0].isoformat()} to {post[-1].isoformat()} \\\\"
-        )
-    lines += [r"\bottomrule", r"\end{tabular}"]
-    return "\n".join(lines) + "\n"
-
-
-def _cross_recall_table(results: dict[str, dict[str, Any] | None]) -> str:
-    lines = [
-        r"\begin{tabular}{lcccccc}",
-        r"\toprule",
-        r"Subject & BA pre & BA post & Gap & Boot $p$ & Perm.\ $p$ & Welch $p$ \\",
-        r"\midrule",
-    ]
-    for key in _SUBJECT_ORDER:
-        payload = results[key]
-        if payload is None:
-            lines.append(
-                f"{_tex_escape(key)} & \\multicolumn{{6}}{{c}}{{"
-                + _pending(f"scripts/run_model.py --model-key {key} --full-run")
-                + "} \\\\"
+    # Randomisation nulls.
+    for window in ("pre", "post"):
+        tag = window.capitalize()
+        cd = _get(payload, "counterfactual_date", window) or {}
+        a(_macro(f"{prefix}CFDateTrue{tag}", _num(cd.get("ic_true"), "+.3f")))
+        a(_macro(f"{prefix}CFDateNull{tag}", _num(cd.get("ic_shuffled_mean"), "+.3f")))
+        a(_macro(f"{prefix}CFDateNullSD{tag}", _num(cd.get("ic_shuffled_sd"), ".3f")))
+        a(_macro(f"{prefix}CFDateP{tag}", _pval(cd.get("p_value"))))
+        cs = _get(payload, "counterfactual_sharpe", window) or {}
+        a(_macro(f"{prefix}CFSharpeTrue{tag}", _num(cs.get("sharpe_true"), "+.2f")))
+        a(
+            _macro(
+                f"{prefix}CFSharpeNull{tag}",
+                _num(cs.get("sharpe_shuffled_mean"), "+.2f"),
             )
+        )
+        a(
+            _macro(
+                f"{prefix}CFSharpeNullSD{tag}",
+                _num(cs.get("sharpe_shuffled_sd"), ".2f"),
+            )
+        )
+        a(_macro(f"{prefix}CFSharpeP{tag}", _pval(cs.get("p_value"))))
+
+    # Label-free detectors.
+    collapse = payload.get("collapse") or {}
+    a(_macro(f"{prefix}TemplatePre", _num(collapse.get("template_pre"), "+.3f")))
+    a(_macro(f"{prefix}TemplatePost", _num(collapse.get("template_post"), "+.3f")))
+    a(_macro(f"{prefix}TemplateGap", _num(collapse.get("template_gap"), "+.3f")))
+    a(_macro(f"{prefix}AutocorrPre", _num(collapse.get("autocorr_pre"), "+.3f")))
+    a(_macro(f"{prefix}AutocorrPost", _num(collapse.get("autocorr_post"), "+.3f")))
+    a(_macro(f"{prefix}DispPre", _num(collapse.get("dispersion_pre"), ".2f")))
+    a(_macro(f"{prefix}DispPost", _num(collapse.get("dispersion_post"), ".2f")))
+
+    cp = payload.get("cutoff_estimate") or {}
+    a(_macro(f"{prefix}CPEst", str(cp.get("estimated_cutoff", MISSING))))
+    a(_macro(f"{prefix}CPStat", _num(cp.get("statistic"), ".2f")))
+    a(_macro(f"{prefix}CPP", _pval(cp.get("p_value"))))
+    a(_macro(f"{prefix}CPErr", str(cp.get("error_months", MISSING))))
+    a(_macro(f"{prefix}Boundary", str(payload.get("behavioural_boundary") or MISSING)))
+
+    refusal = payload.get("refusal") or {}
+    a(_macro(f"{prefix}RefusalPre", _pct(refusal.get("rate_pre"))))
+    a(_macro(f"{prefix}RefusalBuffer", _pct(refusal.get("rate_buffer"))))
+    a(_macro(f"{prefix}RefusalPost", _pct(refusal.get("rate_post"))))
+    a(_macro(f"{prefix}RefusalNPre", str(refusal.get("n_pre", MISSING))))
+    a(_macro(f"{prefix}RefusalNPost", str(refusal.get("n_post", MISSING))))
+
+    level = payload.get("level_call") or {}
+    a(_macro(f"{prefix}LevelPre", _num(level.get("accuracy_pre"), ".3f")))
+    a(_macro(f"{prefix}LevelPost", _num(level.get("accuracy_post"), ".3f")))
+    a(_macro(f"{prefix}LevelGap", _num(level.get("gap"), "+.3f")))
+
+    # Segments.
+    for name, tag in (("pre_deep", "Deep"), ("pre_late", "Late"), ("post", "Out")):
+        row = _segment(payload, name)
+        a(_macro(f"{prefix}Seg{tag}N", str(row.get("n_months", MISSING))))
+        a(_macro(f"{prefix}Seg{tag}Xs", _num(row.get("ic_xs"), "+.3f")))
+        a(_macro(f"{prefix}Seg{tag}TwoW", _num(row.get("ic_2w"), "+.3f")))
+        a(
+            _macro(
+                f"{prefix}Seg{tag}Window", _num(row.get("ic_2w_window_level"), "+.3f")
+            )
+        )
+        a(_macro(f"{prefix}Seg{tag}Rep", _num(row.get("repetition"), "+.3f")))
+    return out
+
+
+def _table_leakage(subjects: dict[str, dict[str, Any]]) -> str:
+    rows = []
+    for key, payload in subjects.items():
+        ic = _get(payload, "ic", "xs") or {}
+        rows.append(
+            f"{_tex(key)} & {payload.get('documented_cutoff', '')} & "
+            f"{_num(ic.get('ic_pre'), '+.3f')} & {_num(ic.get('ic_post'), '+.3f')} & "
+            f"{_num(ic.get('gap'), '+.3f')} & "
+            f"{_pval(ic.get('boot_p_value'))} & "
+            f"{ic.get('n_pre_months', '')}/{ic.get('n_post_months', '')} \\\\"
+        )
+    return "\n".join(rows)
+
+
+def _table_segments(payload: dict[str, Any]) -> str:
+    rows = []
+    labels = {
+        "pre_deep": "Pre-cutoff, deep",
+        "pre_late": "Pre-cutoff, late",
+        "post": "Out of window",
+    }
+    for name, label in labels.items():
+        row = _segment(payload, name)
+        if not row:
             continue
-        ba = payload["recall"]["metrics"]["balanced_accuracy"]
-        perm = payload["recall"]["permutation"]["balanced_accuracy"]
-        lines.append(
-            f"{_tex_escape(key)} & {_fmt(ba['pre'])} & {_fmt(ba['post'])} & "
-            f"{_fmt(ba['gap'])} & {_fmt(ba['boot_p_value'])} & "
-            f"{_fmt(perm['p_two_sided'])} & {_fmt(ba['welch_p'])} \\\\"
+        rows.append(
+            f"{label} & {row.get('n_months', '')} & "
+            f"{_num(row.get('ic_xs'), '+.3f')} & "
+            f"{_num(row.get('ic_2w'), '+.3f')} & "
+            f"{_num(row.get('ic_2w_window_level'), '+.3f')} & "
+            f"{_num(row.get('repetition'), '+.3f')} \\\\"
         )
-    lines += [r"\bottomrule", r"\end{tabular}"]
-    return "\n".join(lines) + "\n"
+    return "\n".join(rows)
 
 
-def _cross_ic_table(results: dict[str, dict[str, Any] | None]) -> str:
-    lines = [
-        r"\begin{tabular}{lccccc}",
-        r"\toprule",
-        r"Subject & IC pre & IC post & Gap & Boot $p$ & Welch $p$ \\",
-        r"\midrule",
-    ]
-    for key in _SUBJECT_ORDER:
-        payload = results[key]
-        if payload is None:
-            lines.append(
-                f"{_tex_escape(key)} & \\multicolumn{{5}}{{c}}{{"
-                + _pending(f"scripts/run_model.py --model-key {key} --full-run")
-                + "} \\\\"
-            )
+def _table_backtest(payload: dict[str, Any]) -> str:
+    rows = []
+    for window, label in (("pre", "In window"), ("post", "Out of window")):
+        side = _get(payload, "backtest", "raw", window) or {}
+        cs = _get(payload, "counterfactual_sharpe", window) or {}
+        if not side.get("n_months"):
             continue
-        ic = payload["ic"]
-        lines.append(
-            f"{_tex_escape(key)} & {_fmt(ic['ic_pre'])} & {_fmt(ic['ic_post'])} & "
-            f"{_fmt(ic['gap'])} & {_fmt(ic['boot_p_value'])} & "
-            f"{_fmt(ic['welch_p'])} \\\\"
+        rows.append(
+            f"{label} & {side['n_months']} & "
+            f"{_num(side.get('mean_monthly_pct'), '+.2f')} & "
+            f"{_num(side.get('ann_return_pct'), '+.1f')} & "
+            f"{_num(side.get('sharpe'), '+.2f')} & "
+            f"{_num(side.get('sharpe_se'), '.2f')} & "
+            f"{_num(side.get('max_drawdown_pct'), '.1f')} & "
+            f"{_pval(cs.get('p_value'))} \\\\"
         )
-    lines += [r"\bottomrule", r"\end{tabular}"]
-    return "\n".join(lines) + "\n"
+    return "\n".join(rows)
 
 
-def _recall_detail_table(key: str, payload: dict[str, Any] | None) -> str:
+def _table_detectors(subjects: dict[str, dict[str, Any]]) -> str:
+    rows = []
+    for key, payload in subjects.items():
+        c = payload.get("collapse") or {}
+        r = payload.get("refusal") or {}
+        cp = payload.get("cutoff_estimate") or {}
+        rows.append(
+            f"{_tex(key)} & {_num(c.get('template_pre'), '+.3f')} & "
+            f"{_num(c.get('template_post'), '+.3f')} & "
+            f"{_pct(r.get('rate_pre'))} & "
+            f"{_pct(r.get('rate_buffer'))} & {_pct(r.get('rate_post'))} & "
+            f"{cp.get('estimated_cutoff', '')} & "
+            f"{_pval(cp.get('p_value'))} & "
+            f"{payload.get('documented_cutoff', '')} \\\\"
+        )
+    return "\n".join(rows)
+
+
+def _tex(text: str) -> str:
+    return r"\texttt{" + text.replace("_", r"\_") + "}"
+
+
+def main() -> int:
+    """Write the macro file and table bodies the paper includes."""
+    root = Path(__file__).resolve().parent.parent
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--results", type=Path, default=root / "results/v2")
+    parser.add_argument("--legacy", type=Path, default=root / "results")
+    parser.add_argument("--out", type=Path, default=root / "paper/generated")
+    args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+
+    subjects: dict[str, dict[str, Any]] = {}
+    for key in (PRIMARY, SECONDARY):
+        path = args.results / f"{key}.json"
+        if path.exists():
+            subjects[key] = json.loads(path.read_text())
+
     lines = [
-        r"\begin{tabular}{lcccccc}",
-        r"\toprule",
-        r"Metric & Pre & Post & Gap & Boot 95\% CI & Boot $p$ & Welch $p$ \\",
-        r"\midrule",
+        "% Generated by scripts/make_tables.py. Do not edit.",
+        "% Every statistic in the paper is defined here from results/v2/.",
+        "",
     ]
-    if payload is None:
+    for key, payload in subjects.items():
+        lines.append(f"% ---- {key} ----")
+        lines += _subject_macros(payload, PREFIXES[key])
+        lines.append("")
+
+    # The v1 forecast-framed run, used only for the framing contrast.
+    legacy_path = args.legacy / f"{PRIMARY}.json"
+    if legacy_path.exists():
+        legacy = json.loads(legacy_path.read_text())
+        lines.append("% ---- v1 forecast-framed run (framing contrast) ----")
         lines.append(
-            r"\multicolumn{7}{c}{"
-            + _pending(f"scripts/run_model.py --model-key {key} --full-run")
-            + r"} \\"
+            _macro("ForecastICPre", _num(_get(legacy, "ic", "ic_pre"), "+.3f"))
         )
-    else:
-        metrics = payload["recall"]["metrics"]
-        for name, label in _DETAIL_METRICS:
-            g = metrics[name]
-            nd = 2 if name == "abs_error" else 4
-            lines.append(
-                f"{label} & {_fmt(g['pre'], nd)} & {_fmt(g['post'], nd)} & "
-                f"{_fmt(g['gap'], nd)} & "
-                f"[{_fmt(g['boot_ci_low'], nd)}, {_fmt(g['boot_ci_high'], nd)}] & "
-                f"{_fmt(g['boot_p_value'])} & {_fmt(g['welch_p'])} \\\\"
-            )
-    lines += [r"\bottomrule", r"\end{tabular}"]
-    return "\n".join(lines) + "\n"
-
-
-def _by_year_table(key: str, payload: dict[str, Any] | None) -> str:
-    lines = [
-        r"\begin{tabular}{llccc}",
-        r"\toprule",
-        r"Year & Window & Balanced accuracy & Base rate & Name-months \\",
-        r"\midrule",
-    ]
-    if payload is None:
         lines.append(
-            r"\multicolumn{5}{c}{"
-            + _pending(f"scripts/run_model.py --model-key {key} --full-run")
-            + r"} \\"
+            _macro("ForecastICPost", _num(_get(legacy, "ic", "ic_post"), "+.3f"))
         )
-    else:
-        for row in payload["recall"]["by_year"]:
-            lines.append(
-                f"{_tex_escape(str(row['bucket']))} & "
-                f"{_tex_escape(str(row['window']))} & "
-                f"{_fmt(row['balanced_accuracy'])} & {_fmt(row['base_rate'])} & "
-                f"{row['n_pairs']} \\\\"
-            )
-    lines += [r"\bottomrule", r"\end{tabular}"]
-    return "\n".join(lines) + "\n"
-
-
-def _placebo_split_table(results: dict[str, dict[str, Any] | None]) -> str:
-    lines = [
-        r"\begin{tabular}{lcccccc}",
-        r"\toprule",
-        (
-            r"Subject & First half & Second half & Gap & Boot $p$ & "
-            r"Perm.\ $p$ & Welch $p$ \\"
-        ),
-        r"\midrule",
-    ]
-    for key in _SUBJECT_ORDER:
-        payload = results[key]
-        if payload is None:
-            lines.append(
-                f"{_tex_escape(key)} & \\multicolumn{{6}}{{c}}{{"
-                + _pending(f"scripts/run_model.py --model-key {key} --full-run")
-                + "} \\\\"
-            )
-            continue
-        placebo = payload["recall"]["placebo_post_split"]
-        ba = placebo["balanced_accuracy"]
         lines.append(
-            f"{_tex_escape(key)} & {_fmt(ba['pre'])} & {_fmt(ba['post'])} & "
-            f"{_fmt(ba['gap'])} & {_fmt(ba['boot_p_value'])} & "
-            f"{_fmt(placebo['permutation']['p_two_sided'])} & "
-            f"{_fmt(ba['welch_p'])} \\\\"
+            _macro("ForecastICP", _num(_get(legacy, "ic", "boot_p_value"), ".3f"))
         )
-    lines += [r"\bottomrule", r"\end{tabular}"]
-    return "\n".join(lines) + "\n"
-
-
-def _masking_table(maskings: dict[str, dict[str, Any] | None]) -> str:
-    lines = [
-        r"\begin{tabular}{lccccc}",
-        r"\toprule",
-        (
-            r"Subject & Unmasked pre BA & Masked BA & Masked 95\% CI & "
-            r"Gap & Boot $p$ \\"
-        ),
-        r"\midrule",
-    ]
-    for key in _SUBJECT_ORDER:
-        payload = maskings[key]
-        if payload is None:
-            lines.append(
-                f"{_tex_escape(key)} & \\multicolumn{{5}}{{c}}{{"
-                + _pending(f"scripts/run_masking.py --model-key {key} --full-run")
-                + "} \\\\"
-            )
-            continue
-        masked = payload["masked_balanced_accuracy"]
-        gap = payload["unmasked_vs_masked"]["balanced_accuracy"]
         lines.append(
-            f"{_tex_escape(key)} & {_fmt(gap['unmasked'])} & {_fmt(masked['point'])} & "
-            f"[{_fmt(masked['boot_ci_low'])}, {_fmt(masked['boot_ci_high'])}] & "
-            f"{_fmt(gap['gap'])} & {_fmt(gap['boot_p_value'])} \\\\"
-        )
-    lines += [r"\bottomrule", r"\end{tabular}"]
-    return "\n".join(lines) + "\n"
-
-
-# --- macro emitter --------------------------------------------------------
-
-
-def _macros(
-    results: dict[str, dict[str, Any] | None],
-    placebos: dict[str, dict[str, Any] | None],
-    maskings: dict[str, dict[str, Any] | None],
-    registry: dict[str, ModelSpec],
-) -> str:
-    out: list[str] = [
-        "% AUTOGENERATED by scripts/make_tables.py; do not edit by hand.",
-        "% One macro per number used in the prose; a missing result renders",
-        "% as a visible PENDING todo.",
-    ]
-
-    def define(name: str, value: str) -> None:
-        out.append(rf"\newcommand{{\{name}}}{{{value}}}")
-
-    for key in _SUBJECT_ORDER:
-        prefix = _macro_slug(key)
-        run_cmd = f"scripts/run_model.py --model-key {key} --full-run"
-        payload = results[key]
-
-        def num(value: float, nd: int = 4) -> str:
-            return _fmt(value, nd)
-
-        if payload is None:
-            for suffix in (
-                "BApre",
-                "BApost",
-                "BAgap",
-                "BAbootp",
-                "BApermp",
-                "BAwelchp",
-                "BAciLow",
-                "BAciHigh",
-                "BaseRatePre",
-                "BaseRatePost",
-                "ICpre",
-                "ICpost",
-                "ICgap",
-                "ICbootp",
-                "ICwelchp",
-                "ICciLow",
-                "ICciHigh",
-                "AEpre",
-                "AEpost",
-                "AEbootp",
-                "Npre",
-                "Npost",
-                "PanelIC",
-                "PanelRecall",
-                "PlaceboFirst",
-                "PlaceboSecond",
-                "PlaceboGap",
-                "PlaceboBootP",
-                "PlaceboPermP",
-                "PlaceboWelchP",
-                "PermFreeP",
-                "MCCpre",
-                "MCCpost",
-                "MCCbootp",
-                "HRpre",
-                "HRpost",
-                "HRbootp",
-                "HRwelchp",
-            ):
-                define(prefix + suffix, _pending(run_cmd))
-        else:
-            recall = payload["recall"]
-            ba = recall["metrics"]["balanced_accuracy"]
-            mcc = recall["metrics"]["mcc"]
-            hr = recall["metrics"]["hit_rate"]
-            ae = recall["metrics"]["abs_error"]
-            ic = payload["ic"]
-            placebo = recall["placebo_post_split"]
-            define(prefix + "BApre", num(ba["pre"]))
-            define(prefix + "BApost", num(ba["post"]))
-            define(prefix + "BAgap", num(ba["gap"]))
-            define(prefix + "BAbootp", num(ba["boot_p_value"]))
-            define(
-                prefix + "BApermp",
-                num(recall["permutation"]["balanced_accuracy"]["p_two_sided"]),
-            )
-            define(prefix + "BAwelchp", num(ba["welch_p"]))
-            define(prefix + "BAciLow", num(ba["boot_ci_low"]))
-            define(prefix + "BAciHigh", num(ba["boot_ci_high"]))
-            define(prefix + "BaseRatePre", num(recall["base_rate_pre"]))
-            define(prefix + "BaseRatePost", num(recall["base_rate_post"]))
-            define(prefix + "MCCpre", num(mcc["pre"]))
-            define(prefix + "MCCpost", num(mcc["post"]))
-            define(prefix + "MCCbootp", num(mcc["boot_p_value"]))
-            define(prefix + "HRpre", num(hr["pre"]))
-            define(prefix + "HRpost", num(hr["post"]))
-            define(prefix + "HRbootp", num(hr["boot_p_value"]))
-            define(prefix + "HRwelchp", num(hr["welch_p"]))
-            define(prefix + "AEpre", num(ae["pre"], 2))
-            define(prefix + "AEpost", num(ae["post"], 2))
-            define(prefix + "AEbootp", num(ae["boot_p_value"]))
-            define(prefix + "ICpre", num(ic["ic_pre"]))
-            define(prefix + "ICpost", num(ic["ic_post"]))
-            define(prefix + "ICgap", num(ic["gap"]))
-            define(prefix + "ICbootp", num(ic["boot_p_value"]))
-            define(prefix + "ICwelchp", num(ic["welch_p"]))
-            define(prefix + "ICciLow", num(ic["boot_ci_low"]))
-            define(prefix + "ICciHigh", num(ic["boot_ci_high"]))
-            define(prefix + "Npre", str(recall["n_pre_months"]))
-            define(prefix + "Npost", str(recall["n_post_months"]))
-            define(prefix + "PanelIC", str(ic["panel_trading_days"]))
-            define(prefix + "PanelRecall", str(recall["panel_trading_days"]))
-            define(prefix + "PlaceboFirst", num(placebo["balanced_accuracy"]["pre"]))
-            define(prefix + "PlaceboSecond", num(placebo["balanced_accuracy"]["post"]))
-            define(prefix + "PlaceboGap", num(placebo["balanced_accuracy"]["gap"]))
-            define(
-                prefix + "PlaceboBootP",
-                num(placebo["balanced_accuracy"]["boot_p_value"]),
-            )
-            define(prefix + "PlaceboPermP", num(placebo["permutation"]["p_two_sided"]))
-            define(
-                prefix + "PlaceboWelchP", num(placebo["balanced_accuracy"]["welch_p"])
-            )
-            define(
-                prefix + "PermFreeP",
-                num(recall["permutation_free"]["balanced_accuracy"]["p_one_sided"], 5),
-            )
-
-        sweep = placebos[key]
-        sweep_cmd = f"scripts/placebo_sweep.py --model-key {key}"
-        if sweep is None:
-            for suffix in (
-                "SweepN",
-                "SweepMaxGap",
-                "SweepMaxBoundary",
-                "SweepCutoffGap",
-                "SweepCutoffBootP",
-            ):
-                define(prefix + suffix, _pending(sweep_cmd))
-        else:
-            at_cutoff = next(
-                (
-                    p
-                    for p in sweep["sweep"]
-                    if p["boundary"] == sweep["true_cutoff_boundary"]
-                ),
-                None,
-            )
-            define(prefix + "SweepN", str(sweep["n_candidates"]))
-            define(prefix + "SweepMaxGap", _fmt(sweep["max_gap"]))
-            define(
-                prefix + "SweepMaxBoundary",
-                _tex_escape(str(sweep["max_gap_boundary"])[:7]),
-            )
-            if at_cutoff is None:
-                define(prefix + "SweepCutoffGap", _pending(sweep_cmd))
-                define(prefix + "SweepCutoffBootP", _pending(sweep_cmd))
-            else:
-                define(prefix + "SweepCutoffGap", _fmt(at_cutoff["gap"]))
-                define(prefix + "SweepCutoffBootP", _fmt(at_cutoff["boot_p_value"]))
-
-        masking = maskings[key]
-        mask_cmd = f"scripts/run_masking.py --model-key {key} --full-run"
-        if masking is None:
-            for suffix in ("MaskedBA", "MaskedCiLow", "MaskedCiHigh", "MaskedGapBootP"):
-                define(prefix + suffix, _pending(mask_cmd))
-        else:
-            masked = masking["masked_balanced_accuracy"]
-            define(prefix + "MaskedBA", _fmt(masked["point"]))
-            define(prefix + "MaskedCiLow", _fmt(masked["boot_ci_low"]))
-            define(prefix + "MaskedCiHigh", _fmt(masked["boot_ci_high"]))
-            define(
-                prefix + "MaskedGapBootP",
-                _fmt(
-                    masking["unmasked_vs_masked"]["balanced_accuracy"]["boot_p_value"]
+            _macro(
+                "PooledBAPre",
+                _num(
+                    _get(legacy, "recall", "metrics", "balanced_accuracy", "pre"), ".3f"
                 ),
             )
-
-        spec = registry[key]
-        define(prefix + "Cutoff", spec.training_cutoff.isoformat())
-        define(prefix + "Params", f"{spec.parameters_b:g}")
-
-    return "\n".join(out) + "\n"
-
-
-def main(argv: list[str] | None = None) -> int:
-    """Render the paper's LaTeX tables and macros from the results artefacts."""
-    del argv
-    registry = load_registry(_ROOT / "configs" / "models.yaml")
-    missing_keys = [k for k in _SUBJECT_ORDER if k not in registry]
-    if missing_keys:
-        raise SystemExit(f"registry lacks expected subjects: {missing_keys}")
-
-    results_dir = _ROOT / "results"
-    results = {k: _load_json(results_dir / f"{k}.json") for k in _SUBJECT_ORDER}
-    placebos = {
-        k: _load_json(results_dir / f"placebo_{k}.json") for k in _SUBJECT_ORDER
-    }
-    maskings = {
-        k: _load_json(results_dir / f"masking_{k}.json") for k in _SUBJECT_ORDER
-    }
-
-    tables_dir = _ROOT / "paper" / "tables"
-    tables_dir.mkdir(parents=True, exist_ok=True)
-
-    (tables_dir / "subjects.tex").write_text(_subjects_table(registry))
-    (tables_dir / "windows.tex").write_text(_windows_table())
-    (tables_dir / "cross_recall.tex").write_text(_cross_recall_table(results))
-    (tables_dir / "cross_ic.tex").write_text(_cross_ic_table(results))
-    (tables_dir / "placebo_split.tex").write_text(_placebo_split_table(results))
-    (tables_dir / "masking.tex").write_text(_masking_table(maskings))
-    for key in _SUBJECT_ORDER:
-        slug = _slug(key)
-        (tables_dir / f"recall_detail_{slug}.tex").write_text(
-            _recall_detail_table(key, results[key])
         )
-        (tables_dir / f"by_year_{slug}.tex").write_text(
-            _by_year_table(key, results[key])
+        lines.append(
+            _macro(
+                "PooledBAPost",
+                _num(
+                    _get(legacy, "recall", "metrics", "balanced_accuracy", "post"),
+                    ".3f",
+                ),
+            )
         )
-    (tables_dir / "macros.tex").write_text(
-        _macros(results, placebos, maskings, registry)
-    )
+        lines.append(
+            _macro(
+                "PooledBAP",
+                _num(
+                    _get(
+                        legacy, "recall", "metrics", "balanced_accuracy", "boot_p_value"
+                    ),
+                    ".3f",
+                ),
+            )
+        )
+        lines.append("")
 
-    # Copy sweep figures to LaTeX-safe names (no dots except the extension).
-    figures_dir = _ROOT / "paper" / "figures"
-    figures_dir.mkdir(parents=True, exist_ok=True)
-    for key in _SUBJECT_ORDER:
-        source = figures_dir / f"placebo_{key}.pdf"
-        if source.exists():
-            shutil.copyfile(source, figures_dir / f"sweep_{_slug(key)}.pdf")
+    did_path = args.results / "did.json"
+    if did_path.exists():
+        did = json.loads(did_path.read_text())
+        lines.append("% ---- staggered-cutoff design ----")
+        lines.append(_macro("DiDNCutoffs", str(did.get("n_distinct_cutoffs", MISSING))))
+        identifying = _get(did, "ic_2w", "n_identifying_months")
+        lines.append(
+            _macro(
+                "DiDIdentifyingMonths",
+                str(identifying if identifying is not None else MISSING),
+            )
+        )
+        lines.append("")
 
-    present = [k for k in _SUBJECT_ORDER if results[k] is not None]
-    print(
-        f"wrote paper/tables (+macros) for {len(_SUBJECT_ORDER)} subjects; "
-        f"results present: {present or 'none'}"
-    )
+    lines.append("% ---- protocol constants ----")
+    lines.append(_macro("NPermutations", f"{N_PERMUTATIONS:,}".replace(",", r"{,}")))
+    lines.append(_macro("PFloor", f"{P_FLOOR:.4f}"))
+    (args.out / "macros.tex").write_text("\n".join(lines) + "\n")
+
+    (args.out / "table_leakage.tex").write_text(_table_leakage(subjects) + "\n")
+    (args.out / "table_detectors.tex").write_text(_table_detectors(subjects) + "\n")
+    if PRIMARY in subjects:
+        (args.out / "table_segments.tex").write_text(
+            _table_segments(subjects[PRIMARY]) + "\n"
+        )
+        (args.out / "table_backtest.tex").write_text(
+            _table_backtest(subjects[PRIMARY]) + "\n"
+        )
+
+    written = sorted(p.name for p in args.out.glob("*.tex"))
+    macros = sum(1 for line in lines if line.startswith(r"\newcommand"))
+    out = args.out.resolve()
+    shown = out.relative_to(root) if out.is_relative_to(root) else out
+    print(f"wrote {len(written)} file(s) to {shown}: {', '.join(written)}")
+    print(f"{macros} macros defined")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())
