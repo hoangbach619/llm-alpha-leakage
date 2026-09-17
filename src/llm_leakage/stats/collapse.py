@@ -48,14 +48,11 @@ import numpy.typing as npt
 import pandas as pd
 
 from llm_leakage.config import SEED
+from llm_leakage.stats.permutation import N_PERMUTATIONS, permutation_p_value
 
 # A changepoint needs enough months either side to mean anything; segments
 # shorter than this are not considered as split points.
 _MIN_SEGMENT = 4
-
-# Permutation replicates for the changepoint's significance.
-_PERM_N_REP = 10_000
-
 
 @dataclass(frozen=True)
 class CollapseResult:
@@ -192,6 +189,42 @@ def collapse_statistics(frame: pd.DataFrame, model_key: str) -> CollapseResult:
     )
 
 
+def repetition_by_segment(frame: pd.DataFrame, model_key: str) -> pd.DataFrame:
+    """Mean pairwise rank correlation among the months *within* each segment.
+
+    Distinct from :func:`template_similarity`, which averages each month against
+    every other month on the grid. That leave-one-out statistic is the per-month
+    series the changepoint runs on, and in a mixed sample it is bounded well below
+    one even for a perfectly repeated template, because half its comparisons are
+    against months from the other regime. This one is restricted to a segment and
+    so reports that segment's internal homogeneity directly, which is what the
+    reading of each segment turns on.
+    """
+    subject = frame[frame["model_key"] == model_key]
+    rows: list[dict[str, object]] = []
+    for segment, group in subject.groupby("segment", observed=True):
+        ranked = group.pivot_table(
+            index="period", columns="ticker", values="recalled", observed=True
+        ).rank(axis=1)
+        if len(ranked) < 2:
+            rows.append(
+                {"model_key": model_key, "segment": str(segment),
+                 "n_months": int(len(ranked)), "repetition": float("nan")}
+            )
+            continue
+        corr = ranked.T.corr(method="pearson").to_numpy()
+        off_diagonal = corr[np.triu_indices_from(corr, k=1)]
+        rows.append(
+            {
+                "model_key": model_key,
+                "segment": str(segment),
+                "n_months": int(len(ranked)),
+                "repetition": float(np.nanmean(off_diagonal)),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
 def assign_segments(
     frame: pd.DataFrame, model_key: str, boundary: pd.Period
 ) -> pd.DataFrame:
@@ -250,8 +283,13 @@ def estimate_cutoff(
     since the point is to locate the boundary rather than to assume it — and
     calibrates the statistic by permutation: if the months were exchangeable,
     how often would a scan of this length throw up a split this strong? That
-    calibration matters because the maximum over ~45 candidate splits is upward
+    calibration matters because the maximum over the admissible splits is upward
     biased, so an uncalibrated t would look significant on pure noise.
+
+    The p-value uses the add-one estimator over ``N_PERMUTATIONS`` replicates
+    (see ``stats.permutation``). An earlier version ran a hundredth of that count
+    and clamped the result at its own resolution floor, which made the reported
+    value an upper bound dressed as a point estimate.
     """
     ac = template_similarity(frame, model_key).dropna(subset=["template"])
     ac = ac.sort_values("period").reset_index(drop=True)
@@ -267,9 +305,8 @@ def estimate_cutoff(
     idx, stat = _max_split_t(values)
     rng = np.random.default_rng(seed)
     null = np.array(
-        [_max_split_t(rng.permutation(values))[1] for _ in range(_PERM_N_REP // 100)]
+        [_max_split_t(rng.permutation(values))[1] for _ in range(N_PERMUTATIONS)]
     )
-    p_value = float((null >= stat).mean())
 
     # The split index is the first month of the collapsed segment, so the last
     # month that still looked retrieved is the one before it.
@@ -283,6 +320,6 @@ def estimate_cutoff(
         documented_cutoff=documented_cutoff,
         error_months=error,
         statistic=stat,
-        p_value=max(p_value, 1.0 / len(null)),
+        p_value=permutation_p_value(stat, null),
         n_months=n,
     )

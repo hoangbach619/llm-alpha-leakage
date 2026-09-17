@@ -51,6 +51,30 @@ _MONTHS_PER_YEAR = 12
 
 
 @dataclass(frozen=True)
+class LevelCallResult:
+    """Accuracy of the model's month-level direction call, by window.
+
+    The complement of the cross-sectional IC. Each month the model's answers
+    imply an average recalled return; this records how often the sign of that
+    average matches the sign of the realised cross-sectional average.
+
+    The pair of numbers carries the decomposition the benchmark turns on. If the
+    level call were memory it would decay across the cutoff like the IC does. If
+    it holds up on both sides it is a standing prior about the direction of
+    equity markets, and a pooled directional-accuracy score that mixes it with
+    the cross-section will both dilute the leakage estimate and attribute it to
+    the wrong component.
+    """
+
+    model_key: str
+    accuracy_pre: float
+    accuracy_post: float
+    gap: float  # pre - post
+    n_pre_months: int
+    n_post_months: int
+
+
+@dataclass(frozen=True)
 class CrossSecResult:
     """Pre/post cross-sectional IC for one subject under one scoring."""
 
@@ -95,6 +119,31 @@ def monthly_ic(frame: pd.DataFrame, scoring: str = "xs") -> pd.DataFrame:
         .reset_index()
     )
     return out.sort_values(["model_key", "period"]).reset_index(drop=True)
+
+
+def level_call_accuracy(frame: pd.DataFrame, model_key: str) -> LevelCallResult:
+    """Month-level direction-call accuracy for one subject, by window."""
+    subject = frame[frame["model_key"] == model_key]
+    by_month = subject.groupby(["period", "window"], observed=True)[
+        ["recalled", "actual"]
+    ].mean()
+    hit = np.sign(by_month["recalled"]) == np.sign(by_month["actual"])
+    windows = by_month.index.get_level_values("window")
+
+    def _acc(window: str) -> tuple[float, int]:
+        mask = windows == window
+        return (float(hit[mask].mean()) if mask.any() else float("nan"), int(mask.sum()))
+
+    pre, n_pre = _acc("pre")
+    post, n_post = _acc("post")
+    return LevelCallResult(
+        model_key=model_key,
+        accuracy_pre=pre,
+        accuracy_post=post,
+        gap=pre - post,
+        n_pre_months=n_pre,
+        n_post_months=n_post,
+    )
 
 
 def crosssec_leakage(

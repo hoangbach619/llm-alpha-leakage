@@ -42,9 +42,14 @@ from llm_leakage.stats.collapse import (  # noqa: E402
     assign_segments,
     collapse_statistics,
     estimate_cutoff,
+    repetition_by_segment,
     template_similarity,
 )
-from llm_leakage.stats.crosssec import crosssec_leakage, monthly_ic  # noqa: E402
+from llm_leakage.stats.crosssec import (  # noqa: E402
+    crosssec_leakage,
+    level_call_accuracy,
+    monthly_ic,
+)
 from llm_leakage.stats.refusal import refusal_frame, refusal_statistics  # noqa: E402
 from llm_leakage.stats.portfolio import leakage_backtest  # noqa: E402
 
@@ -82,7 +87,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--grid", type=Path, default=root / "configs/grid.yaml")
     parser.add_argument("--registry", type=Path, default=root / "configs/models.yaml")
     parser.add_argument("--out-dir", type=Path, default=root / "results/v2")
-    parser.add_argument("--permutations", type=int, default=2_000)
     args = parser.parse_args(argv)
 
     grid = load_grid(args.grid)
@@ -154,16 +158,36 @@ def main(argv: list[str] | None = None) -> int:
                     panel, key, scoring=scoring,
                     pre_label="pre_deep", post_label="post", label_column="segment",
                 )
-        by_segment = (
-            monthly_ic(panel, "2w")
-            .merge(
-                panel.groupby("period", observed=True)["segment"].first().rename("segment"),
-                on="period",
+        # Segment table across every scoring, so the claim that a segment is
+        # recall rather than a standing tilt can be checked against the same
+        # three columns the methodology quotes. The window-level column is the
+        # estimator that gets this wrong, kept so the contrast is visible.
+        segment_of = panel.groupby("period", observed=True)["segment"].first()
+        window_level = add_demeaned(panel.assign(segment=panel["window"]))
+        by_segment: pd.DataFrame | None = None
+        for label, source, scoring in (
+            ("ic_xs", panel, "xs"),
+            ("ic_2w", panel, "2w"),
+            ("ic_2w_window_level", window_level, "2w"),
+        ):
+            column = (
+                monthly_ic(source, scoring)
+                .assign(segment=lambda d: d["period"].map(segment_of))
+                .groupby("segment")["ic"]
+                .agg(["mean", "size"])
+                .rename(columns={"mean": label, "size": "n_months"})
+                .reset_index()
             )
-            .groupby("segment")["ic"]
-            .agg(["mean", "size"])
-            .rename(columns={"mean": "ic_2w", "size": "n_months"})
-            .reset_index()
+            by_segment = (
+                column
+                if by_segment is None
+                else by_segment.merge(column, on=["segment", "n_months"], how="outer")
+            )
+        assert by_segment is not None  # the loop above always runs at least once
+        by_segment = by_segment.merge(
+            repetition_by_segment(panel, key)[["segment", "repetition"]],
+            on="segment",
+            how="left",
         )
 
         backtests = {s: leakage_backtest(panel, key, scoring=s) for s in ("raw", "2w")}
@@ -175,14 +199,14 @@ def main(argv: list[str] | None = None) -> int:
 
         ablation = {
             w: counterfactual_date(
-                panel, key, window=w, scoring="xs", n_permutations=args.permutations
+                panel, key, window=w, scoring="xs"
             )
             for w in ("pre", "post")
             if _has(w)
         }
         sharpe_null = {
             w: counterfactual_sharpe(
-                panel, key, window=w, scoring="raw", n_permutations=args.permutations
+                panel, key, window=w, scoring="raw"
             )
             for w in ("pre", "post")
             if _has(w)
@@ -198,6 +222,14 @@ def main(argv: list[str] | None = None) -> int:
                 "cutoff_source": spec.cutoff_source,
                 "collapse": collapse,
                 "refusal": refusal_stats,
+                "level_call": level_call_accuracy(panel, key),
+                # The segment labels the analysis used, so the segment table is
+                # reproducible from committed data without re-deriving the
+                # changepoint. The panel parquet stores the unrefined labels.
+                "segments": {
+                    str(period): str(segment)
+                    for period, segment in segment_of.sort_index().items()
+                },
                 "cutoff_estimate": cutoff_est,
                 "behavioural_boundary": boundary,
                 "segmented": boundary is not None,

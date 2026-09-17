@@ -91,3 +91,27 @@ def test_assign_segments_splits_only_the_pre_window() -> None:
     assert (out.loc[out["window"] == "post", "segment"] == "post").all()
     deep = out.loc[out["segment"] == "pre_deep", "period"].max()
     assert deep < pd.Period("2022-07", freq="M")
+
+
+def test_repetition_by_segment_is_restricted_to_the_segment() -> None:
+    """Distinct from template similarity, which averages against the whole grid.
+
+    A perfectly repeated template scores near one within its own segment, where
+    the leave-one-out statistic is pulled down by comparisons with the other
+    regime.
+    """
+    from llm_leakage.stats.collapse import repetition_by_segment
+
+    panel = _panel(12, 12)
+    result = repetition_by_segment(panel, "m").set_index("segment")
+    assert result.loc["post", "repetition"] > 0.95
+    assert abs(result.loc["pre", "repetition"]) < 0.15
+
+
+def test_repetition_handles_a_single_month_segment() -> None:
+    from llm_leakage.stats.collapse import repetition_by_segment
+
+    panel = _panel(12, 12)
+    panel.loc[panel["period"] == panel["period"].min(), "segment"] = "lonely"
+    result = repetition_by_segment(panel, "m").set_index("segment")
+    assert np.isnan(result.loc["lonely", "repetition"])

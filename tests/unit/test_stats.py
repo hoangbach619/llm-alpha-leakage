@@ -83,3 +83,38 @@ def test_leakage_statistic_includes_bootstrap_fields() -> None:
     assert 0.0 <= result.boot_p_value <= 1.0
     assert result.boot_n_rep > 0
     assert result.boot_block_length > 0
+
+
+def test_level_call_accuracy_separates_the_level_from_the_cross_section() -> None:
+    """The level call is the complement of the cross-sectional IC.
+
+    A model that always says "up" scores the base rate of up-months on the level
+    call regardless of window, which is the signature of a standing prior rather
+    than a memory.
+    """
+    import numpy as np
+    import pandas as pd
+
+    from llm_leakage.stats.crosssec import level_call_accuracy
+
+    rows = []
+    rng = np.random.default_rng(0)
+    for i, period in enumerate(pd.period_range("2022-01", periods=20, freq="M")):
+        window = "pre" if i < 10 else "post"
+        # Two down-months in each half, so the base rate is identical either
+        # side of the cutoff and any difference in accuracy must come from the
+        # model rather than from the market.
+        drift = -4.0 if (i % 10) in (0, 4) else 4.0
+        for ticker in ("A", "B", "C", "D", "E"):
+            rows.append(
+                {
+                    "model_key": "m", "period": period, "ticker": ticker,
+                    "window": window, "segment": window,
+                    "recalled": 1.0,  # always bullish
+                    "actual": drift + float(rng.normal()),
+                }
+            )
+    result = level_call_accuracy(pd.DataFrame(rows), "m")
+    assert result.accuracy_pre == result.accuracy_post
+    assert result.gap == 0.0
+    assert result.n_pre_months == 10

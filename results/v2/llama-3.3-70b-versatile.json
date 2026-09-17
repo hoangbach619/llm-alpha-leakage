@@ -87,24 +87,24 @@
   },
   "counterfactual_date": {
     "post": {
-      "ic_shuffled_mean": -0.01786215646045663,
-      "ic_shuffled_sd": 0.01763338833907114,
+      "ic_shuffled_mean": -0.018461422066839345,
+      "ic_shuffled_sd": 0.017984934312332175,
       "ic_true": -0.01935548345005613,
       "model_key": "llama-3.3-70b-versatile",
       "n_months": 25,
-      "n_permutations": 1000,
-      "p_value": 0.54,
+      "n_permutations": 10000,
+      "p_value": 0.5241475852414759,
       "scoring": "xs",
       "window": "post"
     },
     "pre": {
-      "ic_shuffled_mean": -0.006868725572300074,
-      "ic_shuffled_sd": 0.06536860719631059,
+      "ic_shuffled_mean": -0.006433738877326228,
+      "ic_shuffled_sd": 0.0640867959661375,
       "ic_true": 0.16583911204424281,
       "model_key": "llama-3.3-70b-versatile",
       "n_months": 24,
-      "n_permutations": 1000,
-      "p_value": 0.004,
+      "n_permutations": 10000,
+      "p_value": 0.0028997100289971,
       "scoring": "xs",
       "window": "pre"
     }
@@ -113,20 +113,20 @@
     "post": {
       "model_key": "llama-3.3-70b-versatile",
       "n_months": 25,
-      "n_permutations": 1000,
-      "p_value": 0.644,
-      "sharpe_shuffled_mean": 0.459126538168382,
-      "sharpe_shuffled_sd": 0.1558059799887548,
+      "n_permutations": 10000,
+      "p_value": 0.6203379662033797,
+      "sharpe_shuffled_mean": 0.4536975514967293,
+      "sharpe_shuffled_sd": 0.16058705862592892,
       "sharpe_true": 0.4035459225951358,
       "window": "post"
     },
     "pre": {
       "model_key": "llama-3.3-70b-versatile",
       "n_months": 24,
-      "n_permutations": 1000,
-      "p_value": 0.004,
-      "sharpe_shuffled_mean": -0.028693311326002943,
-      "sharpe_shuffled_sd": 0.7632288398175527,
+      "n_permutations": 10000,
+      "p_value": 0.0028997100289971,
+      "sharpe_shuffled_mean": -0.02228337512554941,
+      "sharpe_shuffled_sd": 0.7510684490239059,
       "sharpe_true": 2.1403185831509095,
       "window": "pre"
     }
@@ -137,7 +137,7 @@
     "estimated_cutoff": "2022-12",
     "model_key": "llama-3.3-70b-versatile",
     "n_months": 49,
-    "p_value": 0.01,
+    "p_value": 0.0008999100089991,
     "statistic": 7.386106750517973
   },
   "cutoff_source": "https://github.com/meta-llama/llama-models/blob/main/models/llama3_3/MODEL_CARD.md",
@@ -219,20 +219,37 @@
   "ic_by_segment": [
     {
       "ic_2w": -0.0417255938,
+      "ic_2w_window_level": -0.0417255938,
+      "ic_xs": -0.0193554835,
       "n_months": 25,
+      "repetition": 0.7482847489,
       "segment": "post"
     },
     {
       "ic_2w": 0.1164401761,
+      "ic_2w_window_level": 0.1716808765,
+      "ic_xs": 0.1609779537,
       "n_months": 15,
+      "repetition": 0.0956781984,
       "segment": "pre_deep"
     },
     {
       "ic_2w": 0.0009177888,
+      "ic_2w_window_level": 0.1781352541,
+      "ic_xs": 0.1739410427,
       "n_months": 9,
+      "repetition": 0.3827588095,
       "segment": "pre_late"
     }
   ],
+  "level_call": {
+    "accuracy_post": 0.68,
+    "accuracy_pre": 0.7083333333333334,
+    "gap": 0.02833333333333332,
+    "model_key": "llama-3.3-70b-versatile",
+    "n_post_months": 25,
+    "n_pre_months": 24
+  },
   "model_id": "llama-3.3-70b-versatile",
   "model_key": "llama-3.3-70b-versatile",
   "provider": "groq",
@@ -246,5 +263,56 @@
     "rate_post": 0.0,
     "rate_pre": 0.0
   },
-  "segmented": true
+  "segmented": true,
+  "segments": {
+    "2021-10": "pre_deep",
+    "2021-11": "pre_deep",
+    "2021-12": "pre_deep",
+    "2022-01": "pre_deep",
+    "2022-02": "pre_deep",
+    "2022-03": "pre_deep",
+    "2022-04": "pre_deep",
+    "2022-05": "pre_deep",
+    "2022-06": "pre_deep",
+    "2022-07": "pre_deep",
+    "2022-08": "pre_deep",
+    "2022-09": "pre_deep",
+    "2022-10": "pre_deep",
+    "2022-11": "pre_deep",
+    "2022-12": "pre_deep",
+    "2023-01": "pre_late",
+    "2023-02": "pre_late",
+    "2023-03": "pre_late",
+    "2023-04": "pre_late",
+    "2023-05": "pre_late",
+    "2023-06": "pre_late",
+    "2023-07": "pre_late",
+    "2023-08": "pre_late",
+    "2023-09": "pre_late",
+    "2024-04": "post",
+    "2024-05": "post",
+    "2024-06": "post",
+    "2024-07": "post",
+    "2024-08": "post",
+    "2024-09": "post",
+    "2024-10": "post",
+    "2024-11": "post",
+    "2024-12": "post",
+    "2025-01": "post",
+    "2025-02": "post",
+    "2025-03": "post",
+    "2025-04": "post",
+    "2025-05": "post",
+    "2025-06": "post",
+    "2025-07": "post",
+    "2025-08": "post",
+    "2025-09": "post",
+    "2025-10": "post",
+    "2025-11": "post",
+    "2025-12": "post",
+    "2026-01": "post",
+    "2026-02": "post",
+    "2026-03": "post",
+    "2026-04": "post"
+  }
 }

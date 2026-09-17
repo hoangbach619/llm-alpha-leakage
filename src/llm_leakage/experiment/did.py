@@ -62,6 +62,7 @@ import pandas as pd
 from scipy import stats as _st
 
 from llm_leakage.config import SEED
+from llm_leakage.stats.permutation import N_PERMUTATIONS, permutation_p_value
 
 @dataclass(frozen=True)
 class DiDResult:
@@ -348,7 +349,7 @@ def placebo_cutoff_null(
     cutoffs: dict[str, pd.Period],
     outcome_col: str,
     buffer_months: int = 3,
-    n_draws: int = 2_000,
+    n_draws: int = N_PERMUTATIONS,
     seed: int = SEED,
 ) -> dict[str, float]:
     """Re-estimate the DiD with randomly reassigned cutoffs.
@@ -406,6 +407,6 @@ def placebo_cutoff_null(
         "beta_observed": observed,
         "placebo_mean": float(draws.mean()),
         "placebo_sd": float(draws.std(ddof=1)),
-        "p_value": float(max((draws >= observed).mean(), 1.0 / len(draws))),
+        "p_value": permutation_p_value(observed, draws),
         "n_draws": int(len(draws)),
     }

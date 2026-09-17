@@ -31,7 +31,7 @@ For the registered subject, Llama 3.3 70B (documented cutoff December 2023):
 
 The IC gap is +0.185 (moving-block bootstrap $p = 0.017$). The in-window Sharpe
 is not small-sample luck: against a mismatched-month null it sits at
-$p = 0.004$. The template-similarity statistic uses no prices.
+$p = 0.003$. The template-similarity statistic uses no prices.
 
 Three conclusions do not follow from the naive reading of a pre/post gap, and
 each is developed below:
@@ -326,7 +326,7 @@ the maximum over ~45 candidate splits is upward biased and an uncalibrated $t$
 would look significant on noise.
 
 For the registered subject: changepoint at **2022-12**, statistic 7.39,
-permutation $p = 0.010$ — recovering, from responses alone, the same boundary the
+permutation $p = 0.001$, recovering from responses alone the same boundary the
 return-scored segment analysis independently finds.
 
 ### Refusal {#sec-refusal}
@@ -351,7 +351,7 @@ turns "this model leaks" into "this model leaks *and* will never warn you".
 
 Note the complementarity: because `gpt-oss-120b` refuses its whole post window,
 it has no post-cutoff ICs and its template-collapse changepoint is not
-significant ($p = 0.26$) — there is no collapse to find among months it answered.
+significant ($p = 0.295$): there is no collapse to find among months it answered.
 For such a model, refusal *is* the detector.
 
 ## Inference {#sec-inference}
@@ -479,9 +479,10 @@ cross-subject evidence is confined to the label-free detectors.
 
 **Power.** The deep-segment contrasts, which are the cleanest statements of the
 effect, are estimated on 15 pre-cutoff months and are *not* significant at 5%:
-`2w` gap +0.158 ($p = 0.059$), `xs` gap +0.180 ($p = 0.098$). The significant
-results are the full-window `xs` gap ($p = 0.017$), the counterfactual-date test
-($p = 0.004$), the Sharpe null ($p = 0.004$) and the changepoint ($p = 0.010$).
+`2w` gap +0.158 ($p = 0.059$), `xs` gap +0.180 ($p = 0.098$). The
+significant results are the full-window `xs` gap ($p = 0.017$), the
+counterfactual-date test ($p = 0.003$), the Sharpe null ($p = 0.003$)
+and the changepoint ($p = 0.001$).
 Concentrating the effect sharpens the point estimate and shrinks the sample; both
 are reported.
 

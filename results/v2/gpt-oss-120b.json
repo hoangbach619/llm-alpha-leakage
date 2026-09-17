@@ -87,13 +87,13 @@
   },
   "counterfactual_date": {
     "pre": {
-      "ic_shuffled_mean": 0.019331285391342233,
-      "ic_shuffled_sd": 0.04216346271831651,
+      "ic_shuffled_mean": 0.019450355356820517,
+      "ic_shuffled_sd": 0.04314917678262207,
       "ic_true": 0.09857882163413,
       "model_key": "gpt-oss-120b",
       "n_months": 28,
-      "n_permutations": 1000,
-      "p_value": 0.03,
+      "n_permutations": 10000,
+      "p_value": 0.033596640335966405,
       "scoring": "xs",
       "window": "pre"
     }
@@ -102,10 +102,10 @@
     "pre": {
       "model_key": "gpt-oss-120b",
       "n_months": 28,
-      "n_permutations": 1000,
-      "p_value": 0.035,
-      "sharpe_shuffled_mean": 0.09544617359387546,
-      "sharpe_shuffled_sd": 0.457432345552156,
+      "n_permutations": 10000,
+      "p_value": 0.037896210378962104,
+      "sharpe_shuffled_mean": 0.09416325860591904,
+      "sharpe_shuffled_sd": 0.465944462998366,
       "sharpe_true": 0.9437235002763209,
       "window": "pre"
     }
@@ -116,7 +116,7 @@
     "estimated_cutoff": "2022-01",
     "model_key": "gpt-oss-120b",
     "n_months": 29,
-    "p_value": 0.26,
+    "p_value": 0.294970502949705,
     "statistic": 2.1547867487392938
   },
   "cutoff_source": "https://cdn.openai.com/pdf/419b6906-9da6-406c-a19d-1bb078ac7637/oai_gpt-oss_model_card.pdf",
@@ -162,15 +162,29 @@
   "ic_by_segment": [
     {
       "ic_2w": null,
+      "ic_2w_window_level": null,
+      "ic_xs": 0.2696003327,
       "n_months": 1,
+      "repetition": null,
       "segment": "buffer"
     },
     {
       "ic_2w": 0.0334430676,
+      "ic_2w_window_level": 0.0334430676,
+      "ic_xs": 0.0985788216,
       "n_months": 28,
+      "repetition": 0.3847825639,
       "segment": "pre"
     }
   ],
+  "level_call": {
+    "accuracy_post": NaN,
+    "accuracy_pre": 0.5714285714285714,
+    "gap": NaN,
+    "model_key": "gpt-oss-120b",
+    "n_post_months": 0,
+    "n_pre_months": 28
+  },
   "model_id": "openai/gpt-oss-120b",
   "model_key": "gpt-oss-120b",
   "provider": "groq",
@@ -184,5 +198,36 @@
     "rate_post": 1.0,
     "rate_pre": 0.06666666666666667
   },
-  "segmented": false
+  "segmented": false,
+  "segments": {
+    "2021-10": "pre",
+    "2021-11": "pre",
+    "2021-12": "pre",
+    "2022-01": "pre",
+    "2022-02": "pre",
+    "2022-03": "pre",
+    "2022-04": "pre",
+    "2022-05": "pre",
+    "2022-06": "pre",
+    "2022-07": "pre",
+    "2022-08": "pre",
+    "2022-09": "pre",
+    "2022-10": "pre",
+    "2022-11": "pre",
+    "2022-12": "pre",
+    "2023-01": "pre",
+    "2023-02": "pre",
+    "2023-03": "pre",
+    "2023-04": "pre",
+    "2023-05": "pre",
+    "2023-06": "pre",
+    "2023-07": "pre",
+    "2023-08": "pre",
+    "2023-09": "pre",
+    "2023-10": "pre",
+    "2023-11": "pre",
+    "2023-12": "pre",
+    "2024-01": "pre",
+    "2024-04": "buffer"
+  }
 }

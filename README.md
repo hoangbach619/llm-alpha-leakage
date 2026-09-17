@@ -25,7 +25,7 @@ its documented training cutoff:
 
 A market-neutral book on this signal backtests at Sharpe 2.1 in-window and at
 nothing out-of-window. The in-window number is not skill and it is not luck: it
-survives a mismatched-month null at p = 0.0035.
+survives a mismatched-month null at p = 0.003.
 
 **Three things follow that are not obvious**, and each is the answer to a natural
 objection.
@@ -81,7 +81,7 @@ prices, no returns and no labels**:
 
 Because it needs no labels, the statistic can be swept across the calendar to
 *locate* the boundary. A changepoint search on responses alone puts it at
-2022-12 (permutation p = 0.010) — and, as above, the return-scored evidence
+2022-12 (permutation p = 0.001), and the return-scored evidence
 independently agrees that recall dies there rather than at the documented cutoff.
 
 A second model supplies the cleanest version of this channel. gpt-oss-120b simply
@@ -102,40 +102,49 @@ models are not the ones that know things — they are the ones that answer anywa
 
 | Subject | Cutoff | IC pre | IC post | Gap | Bootstrap p | Months (pre/post) |
 |---|---|---:|---:|---:|---:|---:|
-| `gpt-oss-120b` | 2024-06 | +0.0986 | — | — | — | 28/0 |
-| `llama-3.3-70b-versatile` | 2023-12 | +0.1658 | -0.0194 | +0.1852 | 0.0166 | 24/25 |
+| `gpt-oss-120b` | 2024-06 | +0.0986 | n/a | n/a | n/a | 28/0 |
+| `llama-3.3-70b-versatile` | 2023-12 | +0.1658 | -0.0194 | +0.1852 | 0.017 | 24/25 |
 
 #### The same signal as a backtest
 
 | Subject | Window | Months | Mean/mo | Ann. return | Sharpe | Max DD | Sharpe vs shuffled-month null |
 |---|---|---:|---:|---:|---:|---:|---:|
-| `gpt-oss-120b` | pre | 28 | +1.83% | +22.0% | **+0.94** | -26.2% | p = 0.0350 |
-| `llama-3.3-70b-versatile` | pre | 24 | +4.09% | +49.1% | **+2.14** | -14.9% | p = 0.0040 |
-| `llama-3.3-70b-versatile` | post | 25 | +0.72% | +8.7% | **+0.40** | -20.5% | p = 0.6440 |
+| `gpt-oss-120b` | pre | 28 | +1.83% | +22.0% | **+0.94** | -26.2% | p = 0.038 |
+| `llama-3.3-70b-versatile` | pre | 24 | +4.09% | +49.1% | **+2.14** | -14.9% | p = 0.003 |
+| `llama-3.3-70b-versatile` | post | 25 | +0.72% | +8.7% | **+0.40** | -20.5% | p = 0.620 |
 
 #### Label-free detectors (no returns used)
 
 | Subject | Template similarity pre | post | Refusal rate pre | buffer | post | Cutoff located from responses | Documented |
 |---|---:|---:|---:|---:|---:|---|---|
-| `gpt-oss-120b` | +0.389 | — | 7% | 83% | 100% | 2022-01 (p = 0.260) | 2024-06 |
-| `llama-3.3-70b-versatile` | +0.052 | +0.411 | 0% | — | 0% | 2022-12 (p = 0.010) | 2023-12 |
+| `gpt-oss-120b` | +0.389 | n/a | 7% | 83% | 100% | 2022-01 (p = 0.295) | 2024-06 |
+| `llama-3.3-70b-versatile` | +0.052 | +0.411 | 0% | n/a | 0% | 2022-12 (p = 0.001) | 2023-12 |
+
+#### Level call against cross-section
+
+The month-level direction call barely moves across the cutoff; the cross-section collapses. Leakage is cross-sectional.
+
+| Subject | Level-call accuracy pre | post | Gap | Cross-sectional IC pre | post |
+|---|---:|---:|---:|---:|---:|
+| `gpt-oss-120b` | 0.571 | n/a | n/a | +0.0986 | n/a |
+| `llama-3.3-70b-versatile` | 0.708 | 0.680 | +0.028 | +0.1658 | -0.0194 |
 
 #### Where the memory actually lives
 
-| Subject | Segment | Months | IC (name-demeaned) | Reading |
-|---|---|---:|---:|---|
-| `gpt-oss-120b` | _not segmented_ | — | — | no significant behavioural changepoint |
-| `llama-3.3-70b-versatile` | `post` | 25 | -0.0417 | genuine out-of-sample |
-| `llama-3.3-70b-versatile` | `pre_deep` | 15 | +0.1164 | month-specific recall |
-| `llama-3.3-70b-versatile` | `pre_late` | 9 | +0.0009 | standing tilt, no month memory |
+| Subject | Segment | Months | IC (`xs`) | IC (`2w`, segment-local) | IC (`2w`, window-level) | Repetition | Reading |
+|---|---|---:|---:|---:|---:|---:|---|
+| `gpt-oss-120b` | _not segmented_ | n/a | n/a | n/a | n/a | n/a | no significant behavioural changepoint |
+| `llama-3.3-70b-versatile` | `post` | 25 | -0.0194 | -0.0417 | -0.0417 | +0.748 | genuine out-of-sample |
+| `llama-3.3-70b-versatile` | `pre_deep` | 15 | +0.1610 | +0.1164 | +0.1717 | +0.096 | month-specific recall |
+| `llama-3.3-70b-versatile` | `pre_late` | 9 | +0.1739 | +0.0009 | +0.1781 | +0.383 | standing tilt, no month memory |
 
 #### Counterfactual-date ablation
 
 | Subject | Window | IC, true month pairing | IC, shuffled months | p |
 |---|---|---:|---:|---:|
-| `gpt-oss-120b` | pre | +0.0986 | +0.0193 ± 0.0422 | 0.0300 |
-| `llama-3.3-70b-versatile` | post | -0.0194 | -0.0179 ± 0.0176 | 0.5400 |
-| `llama-3.3-70b-versatile` | pre | +0.1658 | -0.0069 ± 0.0654 | 0.0040 |
+| `gpt-oss-120b` | pre | +0.0986 | +0.0195 ± 0.0431 | 0.034 |
+| `llama-3.3-70b-versatile` | post | -0.0194 | -0.0185 ± 0.0180 | 0.524 |
+| `llama-3.3-70b-versatile` | pre | +0.1658 | -0.0064 ± 0.0641 | 0.003 |
 
 #### Staggered-cutoff difference-in-differences
 
@@ -226,8 +235,8 @@ Being explicit about this is the point of the repository.
   (block-bootstrap p = 0.017).
 - That this is month-specific recall, not a standing tilt: it survives
   name-demeaning, and it vanishes when the month labels are shuffled
-  (p = 0.004).
-- That the in-window Sharpe of 2.14 is not small-sample luck (p = 0.0035).
+  (p = 0.003).
+- That the in-window Sharpe of 2.14 is not small-sample luck (p = 0.003).
 - That the effect is concentrated in 2021–2022 and is already gone by 2023,
   a year inside the documented window.
 
