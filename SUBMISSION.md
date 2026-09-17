@@ -1,5 +1,10 @@
 # Submission plan and checklists
 
+> **Superseded.** This describes the v1 pooled-sign design. The current
+> cross-sectional design and results are in `README.md`; v1 is preserved at
+> git tag `v1-pooled-sign`. See `docs/methodology.qmd` for what changed.
+
+
 Working title: *Separating skill from memory in large language model stock
 prediction: a cutoff-aligned leakage benchmark* (`paper/main.tex`).
 

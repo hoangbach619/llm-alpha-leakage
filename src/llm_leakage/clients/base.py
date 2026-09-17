@@ -24,6 +24,17 @@ DEFAULT_SYSTEM_PROMPT = (
 )
 
 
+class ModelRefusal(RuntimeError):
+    """The model declined to answer rather than returning the requested schema.
+
+    A refusal is data, not an error. Asked to recall a month it has no training
+    coverage for, a model may say so outright instead of inventing numbers, and
+    how often it does that is itself a label-free contamination signal — one
+    that needs no prices and no scoring. Refusals are therefore cached like any
+    other response and carried into the panel as a flag, not dropped.
+    """
+
+
 @dataclass(frozen=True)
 class SignalResponse:
     """A structured per-ticker numeric view, parsed from the model's JSON.

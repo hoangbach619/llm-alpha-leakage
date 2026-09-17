@@ -1,0 +1,74 @@
+# Pre-registered evaluation grid for the v2 (cross-sectional) design.
+#
+# LOCKED. Every subject is scored on THIS grid; a subject's pre/post labels are
+# derived from its own documented cutoff in configs/models.yaml, never from a
+# window chosen per model. Editing this file registers a new experiment.
+#
+# Month range: starts 2021-10 (the earliest month with continuous adjusted-close
+# history for all 50 names) and ends 2026-04 (the last month whose return was
+# fully realised at registration). It spans the documented cutoffs of every
+# registered subject (2023-12 through 2025-01), so each subject contributes both
+# pre- and post-cutoff months and no subject is all-treated or all-control.
+#
+# buffer_months: 3 months either side of a cutoff are excluded as ambiguous.
+# This reproduces v1's 90-day buffer exactly: for the 2023-12 cutoff it yields a
+# pre window ending 2023-09 and a post window starting 2024-04, the same
+# boundaries the v1 configs registered by hand.
+#
+# Universe: the 50 liquid US large caps carried over unchanged from v1 so the v1
+# and v2 results are computed on identical names.
+universe:
+- AAPL
+- MSFT
+- AMZN
+- GOOGL
+- META
+- NVDA
+- TSLA
+- JPM
+- V
+- JNJ
+- WMT
+- PG
+- MA
+- HD
+- XOM
+- CVX
+- KO
+- PEP
+- BAC
+- PFE
+- DIS
+- CSCO
+- INTC
+- MRK
+- ABBV
+- AVGO
+- ORCL
+- ADBE
+- CRM
+- ACN
+- MCD
+- ABT
+- TMO
+- COST
+- NKE
+- LLY
+- DHR
+- TXN
+- QCOM
+- AMD
+- NFLX
+- CMCSA
+- WFC
+- MS
+- GS
+- CAT
+- HON
+- UNH
+- UPS
+- LOW
+first_month: 2021-10
+last_month: 2026-04
+buffer_months: 3
+seed: 42

@@ -32,6 +32,11 @@ PROVIDERS: Final[dict[str, ProviderInfo]] = {
     "together": ProviderInfo("https://api.together.xyz/v1", "TOGETHER_API_KEY"),
     "openrouter": ProviderInfo("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
     "groq": ProviderInfo("https://api.groq.com/openai/v1", "GROQ_API_KEY"),
+    # Google exposes an OpenAI-compatible shim over the Gemini API, so a Gemini
+    # subject needs no separate client and its responses share the one cache.
+    "google": ProviderInfo(
+        "https://generativelanguage.googleapis.com/v1beta/openai/", "GOOGLE_API_KEY"
+    ),
 }
 
 
@@ -52,6 +57,12 @@ class ModelSpec:
     usd_per_mtok_in: float
     usd_per_mtok_out: float
     notes: str
+    # Whether the provider still serves this id. Hosted models are retired
+    # without notice, and a retired subject cannot be re-run at any price — its
+    # cached responses become the only record. Marking that in the registry
+    # keeps a reproduction attempt from silently reporting an empty panel, and
+    # keeps the paper honest about which subjects a reader can regenerate.
+    available: bool = True
 
     def validate(self) -> None:
         if self.provider not in PROVIDERS:
@@ -93,6 +104,7 @@ def load_registry(path: str | Path) -> dict[str, ModelSpec]:
             usd_per_mtok_in=float(item.get("usd_per_mtok_in", 0.0)),
             usd_per_mtok_out=float(item.get("usd_per_mtok_out", 0.0)),
             notes=str(item.get("notes", "")),
+            available=bool(item.get("available", True)),
         )
         spec.validate()
         registry[spec.key] = spec

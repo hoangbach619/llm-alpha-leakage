@@ -58,5 +58,13 @@ files = ["src", "scripts"]
 # These libraries ship no type information. We keep strict checking on our own
 # code and only waive the missing-stub errors at their import boundary.
 [[tool.mypy.overrides]]
-module = ["pandas.*", "numpy.*", "yaml", "yfinance.*", "statsmodels.*", "google.*"]
+module = [
+    "pandas.*",
+    "numpy.*",
+    "yaml",
+    "yfinance.*",
+    "statsmodels.*",
+    "google.*",
+    "scipy.*",
+]
 ignore_missing_imports = true

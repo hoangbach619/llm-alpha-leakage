@@ -35,8 +35,19 @@ paper/*.out
 # Local secrets — never commit the OpenAI key
 .env
 
-# Response + price caches are reproducible artefacts, not source. They are
-# regenerated deterministically from the pre-registered config, so we keep them
-# out of version control to avoid bloating the repo and leaking API content.
-cache/
-data_cache/
+# Response and price caches ARE tracked, and the reason is worth stating because
+# the opposite policy looked obviously right until it wasn't.
+#
+# v1 excluded them as "reproducible artefacts, regenerated deterministically from
+# the pre-registered config". That justification held only while every subject
+# was still served. Groq retired llama-3.3-70b-versatile during this work, so its
+# 49 cached responses are now the sole record of the registered result and cannot
+# be regenerated at any price. A gitignored cache would have meant the headline
+# finding was unreproducible by anyone, including its author.
+#
+# The caches are small (~2.5 MB), contain no credentials, and make the repository
+# self-contained: scripts/analyse.py reproduces every published number from them
+# with no API key and no network.
+#
+# Refusals are cached too, as {"scores": {}, "refused": true, ...} — a model
+# declining to answer is a measurement this benchmark reports, not a failure.

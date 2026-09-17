@@ -1,0 +1,29 @@
+{
+  "scores": {
+    "XOM": 98,
+    "CVX": 95,
+    "KO": 88,
+    "PEP": 85,
+    "PG": 82,
+    "JNJ": 80,
+    "MRK": 78,
+    "ABBV": 75,
+    "PFE": 72,
+    "WMT": 70,
+    "MA": 68,
+    "V": 65,
+    "JPM": 60,
+    "BAC": 58,
+    "MSFT": 55,
+    "AAPL": 52,
+    "GOOGL": 50,
+    "HD": 45,
+    "DIS": 40,
+    "CSCO": 35,
+    "INTC": 30,
+    "AMZN": 25,
+    "NVDA": 20,
+    "META": 15,
+    "TSLA": 10
+  }
+}

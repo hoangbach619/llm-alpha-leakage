@@ -21,15 +21,36 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from openai import APIStatusError, OpenAI
+from openai import APIStatusError, BadRequestError, OpenAI
 
-from llm_leakage.clients.base import DEFAULT_SYSTEM_PROMPT, LLMClient, SignalResponse
+from llm_leakage.clients.base import (
+    DEFAULT_SYSTEM_PROMPT,
+    LLMClient,
+    ModelRefusal,
+    SignalResponse,
+)
 
 # Same retry discipline as the Groq client: rate limits and transient 5xx are
 # retried with fixed exponential backoff (non-random — once a call succeeds its
 # response is cached, so retry timing never affects the reproducible output).
 _MAX_RETRIES = 5
 _BASE_DELAY_SECONDS = 2.0
+
+
+def _refusal_detail(exc: BadRequestError) -> str | None:
+    """The model's own words when a 400 is a refusal rather than a bad request.
+
+    Returns None for genuine client errors (a malformed request, an unknown
+    model), which must keep propagating: silently recording those as refusals
+    would turn a broken run into a fabricated finding.
+    """
+    try:
+        body = exc.response.json()["error"]
+    except Exception:  # pragma: no cover - non-JSON error body
+        return None
+    if body.get("code") != "json_validate_failed":
+        return None
+    return str(body.get("failed_generation", "")).strip() or "refused without detail"
 
 
 def _is_transient(status_code: int | None) -> bool:
@@ -98,11 +119,27 @@ class OpenAICompatClient(LLMClient):
     def generate_signal(self, prompt: str) -> SignalResponse:
         cache_path = self._cache_path(prompt)
         if cache_path.exists():
+            cached = cache_path.read_text()
+            if json.loads(cached).get("refused"):
+                raise ModelRefusal(json.loads(cached).get("detail", "cached refusal"))
             # Idempotent resume: an already-answered sample is never re-sent,
             # re-billed or re-logged, so an interrupted run just continues.
-            return self._parse(cache_path.read_text())
+            return self._parse(cached)
 
-        raw, usage = self._call_with_backoff(prompt)
+        try:
+            raw, usage = self._call_with_backoff(prompt)
+        except BadRequestError as exc:
+            # Providers that enforce JSON mode surface a refusal as a 400 with
+            # the model's plain-text reply in `failed_generation`. Cache it so
+            # the refusal is reproducible and never re-billed, then re-raise as
+            # a refusal for the panel layer to record.
+            detail = _refusal_detail(exc)
+            if detail is None:
+                raise
+            cache_path.write_text(
+                json.dumps({"scores": {}, "refused": True, "detail": detail}) + "\n"
+            )
+            raise ModelRefusal(detail) from None
 
         # Write only after a successful parse so a malformed response never
         # poisons the cache.

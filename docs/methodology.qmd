@@ -11,6 +11,30 @@ format:
 bibliography: references.bib
 ---
 
+::: {.callout-important}
+## This document describes v1 and has been superseded
+
+This methodology writes up the **pooled directional-accuracy** design: balanced
+accuracy 0.611 pre-cutoff against 0.494 post-cutoff. That result is correct and
+the v2 pipeline reproduces it exactly, but it is now understood to be a diluted
+and partly misattributed view of the effect.
+
+Pooling every (ticker, month) pair into one confusion matrix adds together two
+things that behave differently — the model's month-level *direction* call, which
+is a stale prior and shows no memorisation, and its ordering of the
+*cross-section*, which carries all of it. Scored cross-sectionally the same
+cached responses give an information coefficient of +0.166 in-window against
+−0.019 out, worth a Sharpe of 2.14 against 0.40 in a dollar-neutral book.
+
+The v1 design also counts a 2023 standing tilt as memorisation; it is not
+(see the segment analysis in the README).
+
+The current design is documented in [`README.md`](../README.md), with every
+number generated from `results/v2/` by `scripts/analyse.py`. The v1 code, paper
+and results remain at git tag `v1-pooled-sign`.
+:::
+
+
 ## Motivation
 
 A large language model is trained on text up to a fixed cutoff. Ask it to predict

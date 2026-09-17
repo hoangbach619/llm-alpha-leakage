@@ -1,0 +1,188 @@
+{
+  "available": true,
+  "backtest": {
+    "2w": {
+      "mean_gap_ci_high": NaN,
+      "mean_gap_ci_low": NaN,
+      "mean_gap_p_value": NaN,
+      "mean_gap_pct": NaN,
+      "model_key": "gpt-oss-120b",
+      "post": {
+        "ann_return_pct": NaN,
+        "hit_rate": NaN,
+        "max_drawdown_pct": NaN,
+        "mean_monthly_pct": NaN,
+        "model_key": "gpt-oss-120b",
+        "n_months": 0,
+        "scoring": "2w",
+        "sharpe": NaN,
+        "sharpe_se": NaN,
+        "vol_monthly_pct": NaN,
+        "window": "post"
+      },
+      "pre": {
+        "ann_return_pct": 8.941441113350544,
+        "hit_rate": 0.5,
+        "max_drawdown_pct": -19.513678739619333,
+        "mean_monthly_pct": 0.745120092779212,
+        "model_key": "gpt-oss-120b",
+        "n_months": 28,
+        "scoring": "2w",
+        "sharpe": 0.5457335400797197,
+        "sharpe_se": 0.6587030695775268,
+        "vol_monthly_pct": 4.729728937845764,
+        "window": "pre"
+      },
+      "scoring": "2w",
+      "sharpe_gap": NaN
+    },
+    "raw": {
+      "mean_gap_ci_high": NaN,
+      "mean_gap_ci_low": NaN,
+      "mean_gap_p_value": NaN,
+      "mean_gap_pct": NaN,
+      "model_key": "gpt-oss-120b",
+      "post": {
+        "ann_return_pct": NaN,
+        "hit_rate": NaN,
+        "max_drawdown_pct": NaN,
+        "mean_monthly_pct": NaN,
+        "model_key": "gpt-oss-120b",
+        "n_months": 0,
+        "scoring": "raw",
+        "sharpe": NaN,
+        "sharpe_se": NaN,
+        "vol_monthly_pct": NaN,
+        "window": "post"
+      },
+      "pre": {
+        "ann_return_pct": 22.002718359413823,
+        "hit_rate": 0.7142857142857143,
+        "max_drawdown_pct": -26.229683954085814,
+        "mean_monthly_pct": 1.8335598632844852,
+        "model_key": "gpt-oss-120b",
+        "n_months": 28,
+        "scoring": "raw",
+        "sharpe": 0.9437235002763209,
+        "sharpe_se": 0.6666897710353019,
+        "vol_monthly_pct": 6.730401099470125,
+        "window": "pre"
+      },
+      "scoring": "raw",
+      "sharpe_gap": NaN
+    }
+  },
+  "behavioural_boundary": null,
+  "collapse": {
+    "autocorr_post": NaN,
+    "autocorr_pre": 0.611830863757172,
+    "dispersion_post": NaN,
+    "dispersion_pre": 2.7430236395507923,
+    "model_key": "gpt-oss-120b",
+    "n_post_months": 0,
+    "n_pre_months": 28,
+    "template_gap": NaN,
+    "template_post": NaN,
+    "template_pre": 0.38851723940695687
+  },
+  "counterfactual_date": {
+    "pre": {
+      "ic_shuffled_mean": 0.019331285391342233,
+      "ic_shuffled_sd": 0.04216346271831651,
+      "ic_true": 0.09857882163413,
+      "model_key": "gpt-oss-120b",
+      "n_months": 28,
+      "n_permutations": 1000,
+      "p_value": 0.03,
+      "scoring": "xs",
+      "window": "pre"
+    }
+  },
+  "counterfactual_sharpe": {
+    "pre": {
+      "model_key": "gpt-oss-120b",
+      "n_months": 28,
+      "n_permutations": 1000,
+      "p_value": 0.035,
+      "sharpe_shuffled_mean": 0.09544617359387546,
+      "sharpe_shuffled_sd": 0.457432345552156,
+      "sharpe_true": 0.9437235002763209,
+      "window": "pre"
+    }
+  },
+  "cutoff_estimate": {
+    "documented_cutoff": "2024-06",
+    "error_months": -29,
+    "estimated_cutoff": "2022-01",
+    "model_key": "gpt-oss-120b",
+    "n_months": 29,
+    "p_value": 0.26,
+    "statistic": 2.1547867487392938
+  },
+  "cutoff_source": "https://cdn.openai.com/pdf/419b6906-9da6-406c-a19d-1bb078ac7637/oai_gpt-oss_model_card.pdf",
+  "documented_cutoff": "2024-06",
+  "ic": {
+    "2w": {
+      "boot_block_length": 3,
+      "boot_ci_high": NaN,
+      "boot_ci_low": NaN,
+      "boot_n_rep": 10000,
+      "boot_p_value": NaN,
+      "gap": NaN,
+      "ic_post": NaN,
+      "ic_pre": 0.033443067614626384,
+      "ic_pre_ir_ann": 0.4677789389545531,
+      "ic_pre_t": 0.7145441320884556,
+      "model_key": "gpt-oss-120b",
+      "n_post_months": 0,
+      "n_pre_months": 28,
+      "scoring": "2w",
+      "welch_p": NaN,
+      "welch_t": NaN
+    },
+    "xs": {
+      "boot_block_length": 3,
+      "boot_ci_high": NaN,
+      "boot_ci_low": NaN,
+      "boot_n_rep": 10000,
+      "boot_p_value": NaN,
+      "gap": NaN,
+      "ic_post": NaN,
+      "ic_pre": 0.09857882163413,
+      "ic_pre_ir_ann": 1.0615847379878602,
+      "ic_pre_t": 1.6215974728130773,
+      "model_key": "gpt-oss-120b",
+      "n_post_months": 0,
+      "n_pre_months": 28,
+      "scoring": "xs",
+      "welch_p": NaN,
+      "welch_t": NaN
+    }
+  },
+  "ic_by_segment": [
+    {
+      "ic_2w": null,
+      "n_months": 1,
+      "segment": "buffer"
+    },
+    {
+      "ic_2w": 0.0334430676,
+      "n_months": 28,
+      "segment": "pre"
+    }
+  ],
+  "model_id": "openai/gpt-oss-120b",
+  "model_key": "gpt-oss-120b",
+  "provider": "groq",
+  "refusal": {
+    "answers_everything": false,
+    "model_key": "gpt-oss-120b",
+    "n_buffer": 6,
+    "n_post": 19,
+    "n_pre": 30,
+    "rate_buffer": 0.8333333333333334,
+    "rate_post": 1.0,
+    "rate_pre": 0.06666666666666667
+  },
+  "segmented": false
+}

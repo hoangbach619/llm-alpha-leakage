@@ -1,0 +1,250 @@
+{
+  "available": false,
+  "backtest": {
+    "2w": {
+      "mean_gap_ci_high": 5.826528994172222,
+      "mean_gap_ci_low": -0.351316189490006,
+      "mean_gap_p_value": 0.0862,
+      "mean_gap_pct": 2.8027742988991893,
+      "model_key": "llama-3.3-70b-versatile",
+      "post": {
+        "ann_return_pct": -15.877750309692722,
+        "hit_rate": 0.36,
+        "max_drawdown_pct": -31.85502888602195,
+        "mean_monthly_pct": -1.32314585914106,
+        "model_key": "llama-3.3-70b-versatile",
+        "n_months": 25,
+        "scoring": "2w",
+        "sharpe": -0.9214444610046875,
+        "sharpe_se": 0.7049689339923599,
+        "vol_monthly_pct": 4.974268012546077,
+        "window": "post"
+      },
+      "pre": {
+        "ann_return_pct": 17.755541277097553,
+        "hit_rate": 0.5,
+        "max_drawdown_pct": -20.20721179876668,
+        "mean_monthly_pct": 1.4796284397581294,
+        "model_key": "llama-3.3-70b-versatile",
+        "n_months": 24,
+        "scoring": "2w",
+        "sharpe": 0.8279356701368222,
+        "sharpe_se": 0.7171337258182295,
+        "vol_monthly_pct": 6.190798938669779,
+        "window": "pre"
+      },
+      "scoring": "2w",
+      "sharpe_gap": 1.7493801311415096
+    },
+    "raw": {
+      "mean_gap_ci_high": 6.514862310471681,
+      "mean_gap_ci_low": -0.009953200952279312,
+      "mean_gap_p_value": 0.051,
+      "mean_gap_pct": 3.366876588719889,
+      "model_key": "llama-3.3-70b-versatile",
+      "post": {
+        "ann_return_pct": 8.680855272750467,
+        "hit_rate": 0.56,
+        "max_drawdown_pct": -20.493577689282148,
+        "mean_monthly_pct": 0.7234046060625389,
+        "model_key": "llama-3.3-70b-versatile",
+        "n_months": 25,
+        "scoring": "raw",
+        "sharpe": 0.4035459225951358,
+        "sharpe_se": 0.6951668765360323,
+        "vol_monthly_pct": 6.209818818497803,
+        "window": "post"
+      },
+      "pre": {
+        "ann_return_pct": 49.08337433738913,
+        "hit_rate": 0.8333333333333334,
+        "max_drawdown_pct": -14.908242074254197,
+        "mean_monthly_pct": 4.090281194782428,
+        "model_key": "llama-3.3-70b-versatile",
+        "n_months": 24,
+        "scoring": "raw",
+        "sharpe": 2.1403185831509095,
+        "sharpe_se": 0.7716454771755225,
+        "vol_monthly_pct": 6.620112447163831,
+        "window": "pre"
+      },
+      "scoring": "raw",
+      "sharpe_gap": 1.7367726605557738
+    }
+  },
+  "behavioural_boundary": "2023-01",
+  "collapse": {
+    "autocorr_post": 0.6928398175829454,
+    "autocorr_pre": 0.3832387783510793,
+    "dispersion_post": 3.566210247115983,
+    "dispersion_pre": 4.810070666996694,
+    "model_key": "llama-3.3-70b-versatile",
+    "n_post_months": 25,
+    "n_pre_months": 24,
+    "template_gap": 0.3595444279472712,
+    "template_post": 0.41133765795385585,
+    "template_pre": 0.05179323000658465
+  },
+  "counterfactual_date": {
+    "post": {
+      "ic_shuffled_mean": -0.01786215646045663,
+      "ic_shuffled_sd": 0.01763338833907114,
+      "ic_true": -0.01935548345005613,
+      "model_key": "llama-3.3-70b-versatile",
+      "n_months": 25,
+      "n_permutations": 1000,
+      "p_value": 0.54,
+      "scoring": "xs",
+      "window": "post"
+    },
+    "pre": {
+      "ic_shuffled_mean": -0.006868725572300074,
+      "ic_shuffled_sd": 0.06536860719631059,
+      "ic_true": 0.16583911204424281,
+      "model_key": "llama-3.3-70b-versatile",
+      "n_months": 24,
+      "n_permutations": 1000,
+      "p_value": 0.004,
+      "scoring": "xs",
+      "window": "pre"
+    }
+  },
+  "counterfactual_sharpe": {
+    "post": {
+      "model_key": "llama-3.3-70b-versatile",
+      "n_months": 25,
+      "n_permutations": 1000,
+      "p_value": 0.644,
+      "sharpe_shuffled_mean": 0.459126538168382,
+      "sharpe_shuffled_sd": 0.1558059799887548,
+      "sharpe_true": 0.4035459225951358,
+      "window": "post"
+    },
+    "pre": {
+      "model_key": "llama-3.3-70b-versatile",
+      "n_months": 24,
+      "n_permutations": 1000,
+      "p_value": 0.004,
+      "sharpe_shuffled_mean": -0.028693311326002943,
+      "sharpe_shuffled_sd": 0.7632288398175527,
+      "sharpe_true": 2.1403185831509095,
+      "window": "pre"
+    }
+  },
+  "cutoff_estimate": {
+    "documented_cutoff": "2023-12",
+    "error_months": -12,
+    "estimated_cutoff": "2022-12",
+    "model_key": "llama-3.3-70b-versatile",
+    "n_months": 49,
+    "p_value": 0.01,
+    "statistic": 7.386106750517973
+  },
+  "cutoff_source": "https://github.com/meta-llama/llama-models/blob/main/models/llama3_3/MODEL_CARD.md",
+  "documented_cutoff": "2023-12",
+  "ic": {
+    "2w": {
+      "boot_block_length": 3,
+      "boot_ci_high": 0.2547646934775123,
+      "boot_ci_low": -0.032994449857172904,
+      "boot_n_rep": 10000,
+      "boot_p_value": 0.131,
+      "gap": 0.11484487464620188,
+      "ic_post": -0.041725593799416545,
+      "ic_pre": 0.07311928084678533,
+      "ic_pre_ir_ann": 0.8341145500986065,
+      "ic_pre_t": 1.1796161093221817,
+      "model_key": "llama-3.3-70b-versatile",
+      "n_post_months": 25,
+      "n_pre_months": 24,
+      "scoring": "2w",
+      "welch_p": 0.13420315807702857,
+      "welch_t": 1.5279321243744577
+    },
+    "2w_deep": {
+      "boot_block_length": 3,
+      "boot_ci_high": 0.30590906851024074,
+      "boot_ci_low": -0.004798918363635478,
+      "boot_n_rep": 10000,
+      "boot_p_value": 0.0592,
+      "gap": 0.1581657698698447,
+      "ic_post": -0.041725593799416545,
+      "ic_pre": 0.11644017607042817,
+      "ic_pre_ir_ann": 1.4362453213840263,
+      "ic_pre_t": 1.6057710854903575,
+      "model_key": "llama-3.3-70b-versatile",
+      "n_post_months": 25,
+      "n_pre_months": 15,
+      "scoring": "2w[pre_deep vs post]",
+      "welch_p": 0.0722491372129578,
+      "welch_t": 1.8816514634687302
+    },
+    "xs": {
+      "boot_block_length": 3,
+      "boot_ci_high": 0.3290805497182731,
+      "boot_ci_low": 0.029901024631417954,
+      "boot_n_rep": 10000,
+      "boot_p_value": 0.0166,
+      "gap": 0.18519459549429895,
+      "ic_post": -0.01935548345005613,
+      "ic_pre": 0.16583911204424281,
+      "ic_pre_ir_ann": 1.8333924797247667,
+      "ic_pre_t": 2.5928085099796045,
+      "model_key": "llama-3.3-70b-versatile",
+      "n_post_months": 25,
+      "n_pre_months": 24,
+      "scoring": "xs",
+      "welch_p": 0.03790687446417315,
+      "welch_t": 2.1368898692526654
+    },
+    "xs_deep": {
+      "boot_block_length": 3,
+      "boot_ci_high": 0.38032237725751533,
+      "boot_ci_low": -0.037006286430708676,
+      "boot_n_rep": 10000,
+      "boot_p_value": 0.098,
+      "gap": 0.1803334371237447,
+      "ic_post": -0.01935548345005613,
+      "ic_pre": 0.16097795367368856,
+      "ic_pre_ir_ann": 1.7211265313203208,
+      "ic_pre_t": 1.924277960955329,
+      "model_key": "llama-3.3-70b-versatile",
+      "n_post_months": 25,
+      "n_pre_months": 15,
+      "scoring": "xs[pre_deep vs post]",
+      "welch_p": 0.08847534229660835,
+      "welch_t": 1.7667655729230245
+    }
+  },
+  "ic_by_segment": [
+    {
+      "ic_2w": -0.0417255938,
+      "n_months": 25,
+      "segment": "post"
+    },
+    {
+      "ic_2w": 0.1164401761,
+      "n_months": 15,
+      "segment": "pre_deep"
+    },
+    {
+      "ic_2w": 0.0009177888,
+      "n_months": 9,
+      "segment": "pre_late"
+    }
+  ],
+  "model_id": "llama-3.3-70b-versatile",
+  "model_key": "llama-3.3-70b-versatile",
+  "provider": "groq",
+  "refusal": {
+    "answers_everything": true,
+    "model_key": "llama-3.3-70b-versatile",
+    "n_buffer": 0,
+    "n_post": 25,
+    "n_pre": 24,
+    "rate_buffer": NaN,
+    "rate_post": 0.0,
+    "rate_pre": 0.0
+  },
+  "segmented": true
+}

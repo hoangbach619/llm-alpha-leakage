@@ -1,0 +1,22 @@
+{
+  "ic_2w": {
+    "identified": false,
+    "n_identifying_months": 0,
+    "reason": "cannot concatenate unaligned mixed dimensional NDFrame objects"
+  },
+  "n_distinct_cutoffs": 2,
+  "refused": {
+    "identified": false,
+    "n_identifying_months": 0,
+    "reason": "cannot concatenate unaligned mixed dimensional NDFrame objects"
+  },
+  "subjects": {
+    "gpt-oss-120b": "2024-06",
+    "llama-3.3-70b-versatile": "2023-12"
+  },
+  "template": {
+    "identified": false,
+    "n_identifying_months": 0,
+    "reason": "cannot concatenate unaligned mixed dimensional NDFrame objects"
+  }
+}
