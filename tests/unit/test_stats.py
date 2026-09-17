@@ -7,7 +7,7 @@ import math
 import pandas as pd
 import pytest
 
-from llm_leakage.stats.leakage import (
+from llm_leakage.v1.leakage import (
     block_bootstrap_gap,
     information_coefficient,
     leakage_statistic,

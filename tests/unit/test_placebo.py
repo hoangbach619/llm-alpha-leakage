@@ -6,8 +6,8 @@ from datetime import date
 
 import pytest
 
-from llm_leakage.experiment.placebo import cutoff_sweep
 from llm_leakage.experiment.recall_test import MonthResult
+from llm_leakage.v1.placebo import cutoff_sweep
 
 
 def _month(period: str, window: str, correct: int, wrong: int) -> MonthResult:

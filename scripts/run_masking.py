@@ -31,10 +31,6 @@ from dotenv import load_dotenv
 from llm_leakage.clients.openai_compat import OpenAICompatClient
 from llm_leakage.config import Config, load_config
 from llm_leakage.data.prices import load_prices
-from llm_leakage.experiment.masking import (
-    mask_labels,
-    masked_month_result,
-)
 from llm_leakage.experiment.recall_test import (
     RECALL_SYSTEM_PROMPT,
     MonthResult,
@@ -45,7 +41,11 @@ from llm_leakage.experiment.recall_test import (
     permutation_pvalue,
 )
 from llm_leakage.registry import ModelSpec, load_registry
-from llm_leakage.windows import price_spans
+from llm_leakage.v1.masking import (
+    mask_labels,
+    masked_month_result,
+)
+from llm_leakage.v1.windows import price_spans
 
 _N_PERM = 50_000
 _SMOKE_MONTHS = 5

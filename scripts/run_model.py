@@ -39,7 +39,6 @@ from llm_leakage.clients.base import DEFAULT_SYSTEM_PROMPT, LLMClient
 from llm_leakage.clients.openai_compat import OpenAICompatClient
 from llm_leakage.config import Config, load_config
 from llm_leakage.data.prices import load_prices
-from llm_leakage.experiment.core_test import run_leakage_test
 from llm_leakage.experiment.recall_test import (
     RECALL_SYSTEM_PROMPT,
     GapInference,
@@ -50,10 +49,11 @@ from llm_leakage.experiment.recall_test import (
     permutation_pvalue,
     run_recall_test,
 )
-from llm_leakage.experiment.signals import build_prompt
 from llm_leakage.registry import ModelSpec, load_registry
-from llm_leakage.stats.leakage import LeakageResult
-from llm_leakage.windows import price_spans
+from llm_leakage.v1.core_test import run_leakage_test
+from llm_leakage.v1.leakage import LeakageResult
+from llm_leakage.v1.signals import build_prompt
+from llm_leakage.v1.windows import price_spans
 
 # The methodology's permutation null uses fifty thousand draws (the library
 # default of 10,000 gives a visibly coarser p); pinned here so a regenerated

@@ -19,7 +19,7 @@ from pathlib import Path
 
 from llm_leakage.config import load_config
 from llm_leakage.registry import ModelSpec, load_registry
-from llm_leakage.windows import derive_windows
+from llm_leakage.v1.windows import derive_windows
 
 # Last post-cutoff date whose 21-day forward return is realised inside the
 # frozen price snapshot (ending 2026-05-16). Held identical across subjects so

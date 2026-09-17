@@ -34,7 +34,7 @@ from llm_leakage.stats.bootstrap import (
     BOOTSTRAP_N_REP,
     gap_bootstrap,
 )
-from llm_leakage.stats.leakage import welch_t
+from llm_leakage.stats.welch import welch_t
 
 # Columns implementing each scoring, as attached by ``panel.add_demeaned``.
 SCORINGS: dict[str, tuple[str, str]] = {

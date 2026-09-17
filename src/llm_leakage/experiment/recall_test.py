@@ -36,7 +36,7 @@ import pandas as pd
 from llm_leakage.clients.base import LLMClient
 from llm_leakage.config import SEED, Config
 from llm_leakage.data.prices import PriceData
-from llm_leakage.stats.leakage import welch_t
+from llm_leakage.stats.welch import welch_t
 
 # Recall instruction. Reuses the {"scores": {...}} schema the clients already
 # parse, but the number is now a recalled monthly return in percent, not a

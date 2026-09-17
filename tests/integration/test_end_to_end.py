@@ -17,7 +17,7 @@ import pytest
 from llm_leakage.clients.base import LLMClient, SignalResponse
 from llm_leakage.config import Config
 from llm_leakage.data.prices import PriceData, log_returns
-from llm_leakage.experiment.core_test import run_leakage_test
+from llm_leakage.v1.core_test import run_leakage_test
 
 _UNIVERSE = ("AAA", "BBB", "CCC", "DDD", "EEE", "FFF")
 

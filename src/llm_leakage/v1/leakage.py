@@ -23,9 +23,9 @@ from dataclasses import dataclass
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
-from statsmodels.stats.weightstats import ttest_ind
 
 from llm_leakage.config import SEED
+from llm_leakage.stats.welch import welch_t
 
 # Below this many paired names a cross-sectional rank correlation is too noisy to
 # trust, so the date contributes no IC rather than a spurious one.
@@ -68,16 +68,6 @@ def information_coefficient(signal: pd.Series, forward_return: pd.Series) -> flo
     if len(paired) < _MIN_CROSS_SECTION:
         return float("nan")
     return float(paired["signal"].corr(paired["fwd"], method="spearman"))
-
-
-def welch_t(pre: list[float], post: list[float]) -> tuple[float, float]:
-    """Welch (unequal-variance) two-sample t-test on (pre - post).
-
-    Returns (t-statistic, two-sided p-value). A positive t means the pre-cutoff
-    IC exceeds the post-cutoff IC — the direction memorisation predicts.
-    """
-    tstat, pval, _ = ttest_ind(pre, post, alternative="two-sided", usevar="unequal")
-    return float(tstat), float(pval)
 
 
 def _block_bootstrap_means(
@@ -175,3 +165,12 @@ def leakage_statistic(
         boot_block_length=block_length,
         boot_n_rep=n_rep,
     )
+
+
+# Re-exported so v1 callers keep a single import site for the statistic.
+__all__ = [
+    "LeakageResult",
+    "information_coefficient",
+    "leakage_statistic",
+    "welch_t",
+]

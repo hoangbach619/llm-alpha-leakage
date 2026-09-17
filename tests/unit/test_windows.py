@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from llm_leakage.config import load_config
-from llm_leakage.windows import derive_windows, price_spans
+from llm_leakage.v1.windows import derive_windows, price_spans
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 

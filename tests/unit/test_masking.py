@@ -5,8 +5,8 @@ from __future__ import annotations
 import pandas as pd
 
 from llm_leakage.clients.base import LLMClient, SignalResponse
-from llm_leakage.experiment.masking import mask_labels, masked_recall_returns
 from llm_leakage.experiment.recall_test import RECALL_SYSTEM_PROMPT
+from llm_leakage.v1.masking import mask_labels, masked_recall_returns
 
 _UNIVERSE = ("MSFT", "AAPL", "NVDA")
 
@@ -76,7 +76,7 @@ def test_masked_and_unmasked_prompts_differ() -> None:
 def test_masked_month_result_scores_through_standard_logic() -> None:
     from datetime import date
 
-    from llm_leakage.experiment.masking import masked_month_result
+    from llm_leakage.v1.masking import masked_month_result
 
     # 5 tickers so the minimum-names threshold is met.
     universe = ("A1", "B2", "C3", "D4", "E5")

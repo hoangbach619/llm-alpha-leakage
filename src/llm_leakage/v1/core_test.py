@@ -18,12 +18,12 @@ from llm_leakage.clients.base import LLMClient
 from llm_leakage.config import Config
 from llm_leakage.data.prices import PriceData, forward_log_return
 from llm_leakage.data.universe import tradeable_on
-from llm_leakage.experiment.signals import signal_series
-from llm_leakage.stats.leakage import (
+from llm_leakage.v1.leakage import (
     LeakageResult,
     information_coefficient,
     leakage_statistic,
 )
+from llm_leakage.v1.signals import signal_series
 
 Window = Literal["pre", "post"]
 
