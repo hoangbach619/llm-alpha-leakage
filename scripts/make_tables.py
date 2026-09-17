@@ -37,7 +37,15 @@ PREFIXES = {PRIMARY: "Llama", SECONDARY: "Oss"}
 # Smallest p the add-one estimator can return at the configured replicate count.
 P_FLOOR = 1.0 / (1.0 + N_PERMUTATIONS)
 
-MISSING = r"\textbf{??}"
+# A value that is structurally absent, such as an out-of-window statistic for a
+# subject that declined every out-of-window month. It is marked rather than
+# blanked so it cannot be mistaken for a number, and marked as "n/a" rather than
+# as an error because the cause is known and is stated in the caption.
+MISSING = r"\textit{n/a}"
+
+# A subject registered but never run has no artefact, so its macros are never
+# defined and the paper fails to compile with an undefined control sequence.
+# That is deliberate: a missing run should stop the build, not print a dash.
 
 
 def _num(value: Any, spec: str = ".3f") -> str:
@@ -197,18 +205,44 @@ def _subject_macros(payload: dict[str, Any], prefix: str) -> list[str]:
     return out
 
 
+def _tabular(spec: str, header: list[str], rows: list[str]) -> str:
+    """Wrap rows in a complete tabular, rules and header included.
+
+    The whole environment is generated rather than only its rows, because
+    ``\\input`` inside a ``tabular`` fails: TeX opens the file while scanning
+    the alignment and the next ``\\bottomrule``, which expands to
+    ``\\noalign``, is then misplaced. Emitting the environment lets the paper
+    ``\\input`` it from ordinary vertical mode, where nothing is being scanned.
+    """
+    body = "".join(f"{row} \\\\\n" for row in rows)
+    return (
+        f"\\begin{{tabular}}{{{spec}}}\n"
+        "\\toprule\n"
+        + "".join(f"{line}\n" for line in header)
+        + "\\midrule\n"
+        + body
+        + "\\bottomrule\n"
+        "\\end{tabular}\n"
+    )
+
+
 def _table_leakage(subjects: dict[str, dict[str, Any]]) -> str:
     rows = []
-    for key, payload in subjects.items():
+    for payload in subjects.values():
         ic = _get(payload, "ic", "xs") or {}
         rows.append(
-            f"{_tex(key)} & {payload.get('documented_cutoff', '')} & "
+            f"{_tex(str(payload.get('model_id', '')))} & "
+            f"{payload.get('documented_cutoff', '')} & "
             f"{_num(ic.get('ic_pre'), '+.3f')} & {_num(ic.get('ic_post'), '+.3f')} & "
             f"{_num(ic.get('gap'), '+.3f')} & "
             f"{_pval(ic.get('boot_p_value'))} & "
-            f"{ic.get('n_pre_months', '')}/{ic.get('n_post_months', '')} \\\\"
+            f"{ic.get('n_pre_months', '')}/{ic.get('n_post_months', '')}"
         )
-    return "\n".join(rows)
+    return _tabular(
+        "llrrrrr",
+        [r"Subject & Cutoff & IC pre & IC post & Gap & $p$ & Months \\"],
+        rows,
+    )
 
 
 def _table_segments(payload: dict[str, Any]) -> str:
@@ -227,9 +261,13 @@ def _table_segments(payload: dict[str, Any]) -> str:
             f"{_num(row.get('ic_xs'), '+.3f')} & "
             f"{_num(row.get('ic_2w'), '+.3f')} & "
             f"{_num(row.get('ic_2w_window_level'), '+.3f')} & "
-            f"{_num(row.get('repetition'), '+.3f')} \\\\"
+            f"{_num(row.get('repetition'), '+.3f')}"
         )
-    return "\n".join(rows)
+    return _tabular(
+        "lrrrrr",
+        [r"Segment & $n$ & IC & IC (seg.) & IC (win.) & Repetition \\"],
+        rows,
+    )
 
 
 def _table_backtest(payload: dict[str, Any]) -> str:
@@ -246,27 +284,42 @@ def _table_backtest(payload: dict[str, Any]) -> str:
             f"{_num(side.get('sharpe'), '+.2f')} & "
             f"{_num(side.get('sharpe_se'), '.2f')} & "
             f"{_num(side.get('max_drawdown_pct'), '.1f')} & "
-            f"{_pval(cs.get('p_value'))} \\\\"
+            f"{_pval(cs.get('p_value'))}"
         )
-    return "\n".join(rows)
+    return _tabular(
+        "lrrrrrrr",
+        [r"Window & $n$ & Mean & Ann. & Sharpe & s.e. & Max DD & $p$ \\"],
+        rows,
+    )
 
 
 def _table_detectors(subjects: dict[str, dict[str, Any]]) -> str:
     rows = []
-    for key, payload in subjects.items():
+    for payload in subjects.values():
         c = payload.get("collapse") or {}
         r = payload.get("refusal") or {}
         cp = payload.get("cutoff_estimate") or {}
         rows.append(
-            f"{_tex(key)} & {_num(c.get('template_pre'), '+.3f')} & "
+            f"{_tex(str(payload.get('model_id', '')))} & "
+            f"{_num(c.get('template_pre'), '+.3f')} & "
             f"{_num(c.get('template_post'), '+.3f')} & "
             f"{_pct(r.get('rate_pre'))} & "
             f"{_pct(r.get('rate_buffer'))} & {_pct(r.get('rate_post'))} & "
             f"{cp.get('estimated_cutoff', '')} & "
             f"{_pval(cp.get('p_value'))} & "
-            f"{payload.get('documented_cutoff', '')} \\\\"
+            f"{payload.get('documented_cutoff', '')}"
         )
-    return "\n".join(rows)
+    return _tabular(
+        "lrrrrrlrl",
+        [
+            r"& \multicolumn{2}{c}{Template similarity} "
+            r"& \multicolumn{3}{c}{Refusal rate} "
+            r"& \multicolumn{2}{c}{Located cutoff} & Documented \\",
+            r"\cmidrule(lr){2-3} \cmidrule(lr){4-6} \cmidrule(lr){7-8}",
+            r"Subject & pre & post & pre & buffer & post & month & $p$ & cutoff \\",
+        ],
+        rows,
+    )
 
 
 def _tex(text: str) -> str:
