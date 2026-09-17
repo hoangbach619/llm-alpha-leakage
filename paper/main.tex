@@ -85,34 +85,37 @@ vendor's cutoff date.
 
 Our protocol scores a from-memory recall probe cross-sectionally, month by month,
 on a pre-registered grid, and splits the months by each subject's documented
-training cutoff. Four findings follow.
-
-The leakage is large in strategy units. For the primary subject the
-cross-sectional IC is \LlamaICPre{} in window against \LlamaICPost{} out, and the
-implied dollar-neutral book runs at an annualised Sharpe ratio of
+training cutoff. The leakage is large in strategy units. For the primary subject
+the cross-sectional IC is \LlamaICPre{} in window against \LlamaICPost{} out, and
+the implied dollar-neutral book runs at an annualised Sharpe ratio of
 \LlamaSharpePre{} against \LlamaSharpePost{}. Against a null that re-pairs months
 while holding both marginals fixed, the in-window Sharpe sits at
 $p = \LlamaCFSharpePPre$.
 
-The leakage sits in the cross-section. The model's month-level direction call
-barely moves across the cutoff (\LlamaLevelPre{} against \LlamaLevelPost{}),
-which makes it a standing prior about equity markets rather than a memory. What
-collapses is the ordering of names within a month. A dollar-neutral book is
-exposed to precisely that component, so market-neutral construction offers no
-protection here. It concentrates the exposure.
+Three findings qualify that number.
 
-A pre-cutoff advantage does not establish recall on its own. A model with a fixed
-preference for some part of the cross-section will score a high IC in any period
-where that preference paid, with no month-specific memory at all. Separating the
-two requires removing each name's own average within a stretch over which the
-model behaves homogeneously, and the choice of stretch decides the answer
+Where the leakage sits is not where the intuition puts it. Decomposing an answer
+into the month's average and the ordering within the month separates two
+quantities that behave differently across the cutoff. The month-level direction
+call barely moves, \LlamaLevelPre{} against \LlamaLevelPost{}, which makes it a
+standing prior about equity markets rather than a memory of any particular month.
+The ordering is what collapses. A dollar-neutral book holds the ordering and
+discards the level, so market-neutral construction offers no protection here; it
+concentrates the exposure.
+
+A pre-cutoff advantage does not on its own establish recall: a model with a fixed
+preference for part of the cross-section scores a high IC in any period where
+that preference paid, with no month-specific memory at all. Separating the two
+requires removing each name's own average within a stretch over which the model
+behaves homogeneously, and the choice of stretch decides the answer
 (Section~\ref{sec:segment}).
 
-Contamination is detectable without labels. Asked about a month it has coverage
-for, the model produces a different ranking each time. Asked about a month it
-does not, it repeats a standing template. That statistic needs no returns, which
-means it can be swept across the calendar to locate a boundary rather than assume
-one.
+Contamination also turns out to be detectable with no realised returns at all.
+Asked about a month it has coverage for, the model produces a different ranking
+each time; asked about a month it does not, it repeats a standing template.
+Measuring that repetition needs no prices, so the statistic can be swept across
+the calendar to locate a boundary rather than assume one. That is what makes a
+vendor's stated cutoff checkable rather than trusted.
 
 \paragraph{Scope.} The full pre-cutoff and post-cutoff contrast rests on one
 subject. A second subject, \OssModelId, refuses to answer for \OssRefusalPost{}
