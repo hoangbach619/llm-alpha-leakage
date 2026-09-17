@@ -1,8 +1,37 @@
 # NOTES
 
-Open items from the pre-change audit of 2026-09-17. Nothing in the repository has
-been modified. Items marked BLOCKING must be settled before the paper is written,
-because they affect which numbers the paper is allowed to state.
+Open items from the pre-change audit of 2026-09-17.
+
+**Status: all 14 items resolved.** What was done and why is in
+[CHANGES.md](CHANGES.md); the numbers that moved are tabulated there with before
+and after values. The audit text below is kept unedited as the record of what the
+repository looked like before the pass, including the one place where the first
+pass overstated a finding and was corrected (N1).
+
+| Item | Severity | Resolution |
+|---|---|---|
+| N1 permutation count unpinned | BLOCKING | Fixed as a module constant at 10,000; add-one estimator adopted |
+| N2 prose number matching neither artefact | BLOCKING | Regenerated; prose now quotes the artefact |
+| N3 five quantities in no artefact | BLOCKING | Emitted as `level_call`, extended `ic_by_segment`, `repetition_by_segment` |
+| N4 changepoint p at its floor | DEFECT | `// 100` removed; runs the stated 10,000 |
+| N5 segment labels not persisted | DEFECT | `segments` map written to the artefact |
+| N6 `scipy` undeclared | DEFECT | Declared at the resolved version |
+| N7 CI never ran | DEFECT | Triggers on `master` and `preprint`; reproduction gate added |
+| N8 unused `panel` parameter | DEFECT | Removed, with its three call sites |
+| N9 closure over a loop variable | HYGIENE | Loop variable bound at definition time |
+| N10 three dead client modules | DECISION | Deleted; cache-key contract retargeted to `OfflineClient` |
+| N11 v1 surface | DECISION | Moved under `src/llm_leakage/v1/` after the gate existed |
+| N12 docstring gaps | HYGIENE | Every public definition documented |
+| N13 no lockfile | HYGIENE | `uv.lock`, 140 packages |
+| N14 formatting | HYGIENE | `ruff` configured, applied, and enforced in CI |
+
+No item was closed by changing a result or softening a limitation. The
+difference-in-differences is still unidentified, the deep-segment contrasts are
+still not significant, and the Gemini job was not run.
+
+---
+
+## Original audit
 
 Severity key: BLOCKING (integrity), DEFECT (wrong or misleading, no result
 affected), DECISION (needs your call), HYGIENE (no correctness consequence).
