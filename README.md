@@ -152,6 +152,10 @@ Distinct documented cutoffs: **2**.
 
 ## Design
 
+The full methodology — every estimator, the inference, the traps found while
+building it and the threats to validity — is in
+[`docs/methodology.qmd`](docs/methodology.qmd). What follows is the short version.
+
 ### One grid, many models
 
 Every subject is scored on the **same** pre-registered month grid
@@ -289,6 +293,10 @@ scripts/
 configs/
   grid.yaml          the pre-registration
   models.yaml        the subject registry
+docs/
+  methodology.qmd    full methodology: design, estimators, inference, threats
+                     to validity, and what each design choice was guarding
+                     against (renders to HTML with `quarto render`)
 results/
   panels/            tidy per-subject panels (+ refusal sidecars)
   v2/                machine-readable results — the source of every number above

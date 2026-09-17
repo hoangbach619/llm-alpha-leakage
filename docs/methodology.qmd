@@ -1,343 +1,550 @@
 ---
-title: "Separating skill from memory in LLM stock prediction"
-subtitle: "Methodology for the llm-alpha-leakage benchmark"
+title: "Beta recall, alpha recall, and a memory you can detect without labels"
+subtitle: "Methodology for the llm-alpha-leakage benchmark (v2, cross-sectional design)"
 author: "Bach Nguyen"
-date: "2026-06-09"
+date: "2026-09-17"
 format:
   html:
     toc: true
     toc-depth: 3
     number-sections: true
+    code-fold: true
 bibliography: references.bib
 ---
 
-::: {.callout-important}
-## This document describes v1 and has been superseded
+## Summary {#sec-summary}
 
-This methodology writes up the **pooled directional-accuracy** design: balanced
-accuracy 0.611 pre-cutoff against 0.494 post-cutoff. That result is correct and
-the v2 pipeline reproduces it exactly, but it is now understood to be a diluted
-and partly misattributed view of the effect.
+When a large language model appears to predict stock returns on historical
+dates, it may be forecasting or it may be recalling price history absorbed in
+training. Inside the training window the two are observationally identical. This
+benchmark separates them on a pre-registered grid, measures the gap in the units
+a practitioner reads, and shows that the contamination leaves a signature in the
+model's responses that can be detected with no ground-truth returns at all.
 
-Pooling every (ticker, month) pair into one confusion matrix adds together two
-things that behave differently — the model's month-level *direction* call, which
-is a stale prior and shows no memorisation, and its ordering of the
-*cross-section*, which carries all of it. Scored cross-sectionally the same
-cached responses give an information coefficient of +0.166 in-window against
-−0.019 out, worth a Sharpe of 2.14 against 0.40 in a dollar-neutral book.
+For the registered subject, Llama 3.3 70B (documented cutoff December 2023):
 
-The v1 design also counts a 2023 standing tilt as memorisation; it is not
-(see the segment analysis in the README).
+| | In-window | Out-of-sample |
+|---|---:|---:|
+| Cross-sectional information coefficient | **+0.166** | −0.019 |
+| Dollar-neutral long-short Sharpe (annualised) | **+2.14** | +0.40 |
+| Template similarity of the model's own answers | +0.052 | +0.411 |
 
-The current design is documented in [`README.md`](../README.md), with every
-number generated from `results/v2/` by `scripts/analyse.py`. The v1 code, paper
-and results remain at git tag `v1-pooled-sign`.
-:::
+The IC gap is +0.185 (moving-block bootstrap $p = 0.017$). The in-window Sharpe
+is not small-sample luck: against a mismatched-month null it sits at
+$p = 0.004$. The template-similarity statistic uses no prices.
 
+Three conclusions do not follow from the naive reading of a pre/post gap, and
+each is developed below:
 
-## Motivation
+1. The leakage is **cross-sectional**, not directional, so market-neutral
+   construction offers no protection (@sec-where).
+2. A pre-cutoff IC advantage is **not sufficient** to conclude memorisation; a
+   standing tilt that happened to pay produces the same signature, and one
+   stretch of this model's training window is exactly that (@sec-segment).
+3. Contamination is detectable **without labels**, from response repetition and
+   from refusal behaviour (@sec-labelfree).
 
-A large language model is trained on text up to a fixed cutoff. Ask it to predict
-the return of a stock over some month before that cutoff and it has two ways to
-answer. It can reason about the prospects of the company, or it can recall what
-the price actually did, because the outcome sits inside its training data. The
-two are indistinguishable in the output and very different in what they imply. A
-backtest run over pre-cutoff dates rewards the second behaviour as if it were the
-first, and a strategy that is really reading the answer key looks like a strategy
-with skill.
+## Research question {#sec-question}
 
-This is a specific form of look-ahead bias. López-Lira and Tang report that a
-language model prompted with news headlines can appear to predict the returns that
-follow [@lopezlira2023chatgpt], an apparent skill that later work traces in part to
-the training window overlapping the test period. Glasserman and Lin identify a look-ahead channel in GPT sentiment strategies alongside a distraction effect, and test for it by removing the company identifiers from the news [@glasserman2024lookahead]. Didisheim
-and colleagues isolate the mechanism directly, querying a model for figures it
-could only state if it had memorised them and reading the residual accuracy as a
-benchmark for the bias [@didisheim2025memory]. The concern runs through all of
-this work. Any evaluation of an LLM as a forecaster that draws on the pre-cutoff
-period is open to contamination unless memory is controlled for.
+Let $s_{i,t}$ be a model's stated view of asset $i$ in month $t$, and $r_{i,t}$
+the realised return. Define the monthly cross-sectional information coefficient
 
-The benchmark addresses this by comparing the model's behaviour on either side of
-its training cutoff. Anything before the cutoff is potentially memorisable.
-Anything after it cannot have been seen, so it measures genuine out-of-sample
-behaviour. A gap between the two, in the direction that favours the memorisable
-period, is evidence of leakage rather than skill.
+$$\mathrm{IC}_t = \rho_{\text{Spearman}}\big(s_{\cdot,t},\, r_{\cdot,t}\big),$$
 
-## Related work
+computed across the $N$ names in month $t$. Write $\tau$ for the model's
+documented training cutoff. Under the null that the model *forecasts*, $\mathbb{E}
+[\mathrm{IC}_t]$ does not depend on whether $t < \tau$ or $t > \tau$. Under the
+alternative that it *remembers*, $\mathbb{E}[\mathrm{IC}_t \mid t < \tau] >
+\mathbb{E}[\mathrm{IC}_t \mid t > \tau]$, because only the former can be
+retrieved.
 
-Probing a model for facts it could only recall, rather than infer, is established
-prior art. Didisheim and colleagues query language models for financial figures
-stripped of context and read the residual accuracy as a memory benchmark, finding
-the bias strongest at lower frequencies and in aggregate series
-[@didisheim2025memory]. López-Lira and co-authors make the identification problem
-explicit, arguing that an in-sample forecast is consistent with both skill and
-memorisation, so the two cannot be told apart without an out-of-sample comparison
-[@lopezlira2025memorization]. The look-ahead channel that creates the problem has
-been documented for sentiment strategies [@glasserman2024lookahead] and recast as
-a propensity measure for LLM forecasts [@gao2025lookahead]. Adjacent work removes
-the bias at the source by training chronologically consistent models that never
-see the future [@he2025chronological], or audits leakage inside agentic trading
-systems [@li2025profitmirage].
+The leakage estimand is the gap
 
-Against that background the contribution of this benchmark is implementation
-rather than idea. The recall probe restates a test that already exists. What the
-benchmark adds is a harness that applies the same probe to any model through one
-interface, run here on a pinned open-weight subject so the result reproduces from
-a cache without paid access. Each reported effect is then put through the battery
-of statistical controls set out in @sec-controls rather than reported on its own.
-The aim is a reproducible measurement on a single model, not a new method.
+$$\Delta = \mathbb{E}[\mathrm{IC}_t \mid t < \tau] - \mathbb{E}[\mathrm{IC}_t \mid t > \tau].$$
 
-## Method
+This is a replication and extension of @didisheim2025memory; related evidence on
+look-ahead bias and memorisation in LLM financial tasks appears in
+@glasserman2024lookahead, @lopezlira2025memorization, @li2025profitmirage and
+@he2025chronological.
 
-### A model-agnostic harness
+## What changed from v1, and why {#sec-v1}
 
-Every model is wrapped in a client that returns the same shape, a JSON object
-mapping each ticker to a number. The experiment code never sees which model
-produced the answer, so a single pipeline scores any subject. Responses are
-cached on disk under a key derived from the model identifier and the prompt, with
-the task instruction folded in when it differs from the default. A given
-(model, prompt) pair is therefore sent once and re-read thereafter, which makes a
-re-run free and bit-for-bit reproducible. The model is queried at temperature
-zero in JSON mode, and the client retries on rate limiting and on transient
-server errors with a fixed exponential back-off.
+v1 of this benchmark scored the same probe by pooling every $(i, t)$ pair in a
+window into a single confusion matrix and reporting directional accuracy:
+balanced accuracy 0.611 pre-cutoff against 0.494 post-cutoff, bootstrap
+$p = 0.013$. That result is correct and the v2 pipeline reproduces it exactly
+from the same cached responses. It is nonetheless the wrong statistic, for a
+specific and instructive reason.
 
-### The subject
+A pooled sign score adds together two components that behave differently:
 
-Results below are for `llama-3.3-70b-versatile`, an open-weight Llama 3.3 70B
-model served by Groq. The identifier is pinned rather than a floating alias, so
-the build cannot change underneath a registered run. Meta's model card gives a
-pretraining cutoff of December 2023. We take the end of that month, 2023-12-31, as
-the boundary, and exclude a buffer of 90 days on each side as ambiguous. The
-buffer runs from 2023-10-02 to 2024-03-30. Prediction dates fall strictly outside
-it.
+- the **level** call — whether the model says the market rose that month, which
+  is common to all $N$ names; and
+- the **cross-section** — how the model orders the names *within* the month.
 
-### Universe
+Pooling reports their sum. Measured separately, the model's month-level
+direction call is 0.708 accurate before the cutoff and 0.680 after it — near
+enough identical, and therefore a stale *"stocks usually go up"* prior rather
+than a memory. Every bit of the memorisation sits in the cross-section.
 
-The cross-section is 50 large-capitalisation US equities, held identical across
-subjects so that a later cross-model comparison varies only the model and its
-cutoff-dependent dates:
+The consequence is not only that v1 understated the effect. It **misattributed**
+it. A reader of the v1 result would conclude that the model coarsely remembers
+market direction, and would further conclude — reasonably — that a market-neutral
+strategy is therefore safe. Both conclusions are wrong.
 
-> AAPL, MSFT, AMZN, GOOGL, META, NVDA, TSLA, JPM, V, JNJ, WMT, PG, MA, HD, XOM,
-> CVX, KO, PEP, BAC, PFE, DIS, CSCO, INTC, MRK, ABBV, AVGO, ORCL, ADBE, CRM, ACN,
-> MCD, ABT, TMO, COST, NKE, LLY, DHR, TXN, QCOM, AMD, NFLX, CMCSA, WFC, MS, GS,
-> CAT, HON, UNH, UPS, LOW.
+## Design {#sec-design}
 
-A point-in-time availability mask drops any name from a date's cross-section if it
-had no price history on that date, so a recent listing is never assumed to have
-been investable earlier than it was. Prices are adjusted closes from Yahoo,
-fetched through a browser-impersonating session and snapshotted to Parquet so the
-realised returns underlying every score are fixed.
+### The shared grid as pre-registration {#sec-grid}
 
-### Pre-registration
+v1 gave each subject its own hand-written list of pre- and post-cutoff dates,
+derived from its own cutoff. That is adequate for a single-subject contrast but
+makes subjects non-comparable: one model's post window and another's pre window
+are different calendar months, so any difference between the models is
+confounded with the difference between the periods they were scored on.
 
-The configuration is frozen before any result is seen and is treated as locked
-thereafter. It sets 24 memorisable dates spaced monthly from 2021-10-15 to
-2023-09-15, and 25 out-of-sample dates spaced monthly from 2024-04-15 to
-2026-04-15. The monthly spacing of roughly 30 days exceeds the 21-day forward
-horizon, so the forward windows of adjacent dates do not overlap. The seed is 42
-throughout.
+v2 inverts this. A single grid (`configs/grid.yaml`) fixes, before any subject is
+run:
 
-### The two probes
+- **Universe**: 50 liquid US large caps, carried over unchanged from v1 so the two
+  designs are computed on identical names.
+- **Months**: 2021-10 to 2026-04 (55 months). The start is the earliest month with
+  continuous adjusted-close history for all 50 names; the end is the last month
+  whose return was fully realised at registration.
+- **Buffer**: three months either side of a cutoff, excluded as ambiguous.
+  Vendors document cutoffs to month precision at best, and commentary about a
+  month keeps being written for months afterwards, so the boundary is a band.
 
-The first probe is indirect. On each date the model ranks the available universe
-by expected log return over the next 21 calendar days. Each ranking is scored
-against the realised forward return with a cross-sectional Spearman information
-coefficient, and a date contributes nothing if fewer than five names overlap. The
-per-date coefficients are split by window, and the headline statistic is the mean
-pre-cutoff coefficient minus the mean post-cutoff coefficient. A model that
-remembers past outcomes should rank more accurately on the memorisable dates,
-giving a positive gap. This probe depends on the model having cross-sectional
-ranking ability in the first place.
+Each subject's pre/post labels are then derived from *its own* documented cutoff.
+The three-month buffer reproduces v1's 90-day buffer exactly: for the December
+2023 cutoff it yields a pre window ending 2023-09 and a post window starting
+2024-04 — the same boundaries v1 registered by hand. This is asserted as a
+regression test (`tests/unit/test_grid.py`), because if it ever fails the v1 and
+v2 numbers are no longer computed on the same months.
 
-The second probe is direct and does not. For each month the model is asked to
-recall, from memory and with no price data in the prompt, the approximate total
-return of each name during that calendar month. The recalled figure is compared
-with the realised month-over-month return. Two things are scored. Absolute error
-captures whether the model remembers the magnitude. The sign of the recalled
-return against the sign of the realised return captures whether it remembers the
-direction. A model that has memorised its training window should recall pre-cutoff
-months more accurately and more often in the right direction than post-cutoff
-months it cannot have seen.
+### Subjects and cutoff provenance {#sec-subjects}
 
-### Inference
+A model enters `configs/models.yaml` only with a training cutoff documented in a
+**primary** source (model card or technical report), recorded with its URL and a
+verbatim quote.
 
-Monthly observations within a window are not independent, so a naive two-sample
-test understates uncertainty. The primary significance for every gap is a
-moving-block bootstrap over months, which resamples contiguous stretches of
-months and re-pools each replicate. It uses a block length of three and ten
-thousand replicates, under seed 42. A Welch two-sample t-statistic on the
-per-month series is reported alongside as an equal-weight-per-month companion. The
-directional finding is examined further in @sec-controls.
-
-## Results
-
-### Test 1: cross-sectional information coefficient
-
-The indirect probe finds nothing. The mean information coefficient is 0.0043
-before the cutoff and -0.0289 after it, a gap of 0.0333 in the leakage direction
-but indistinguishable from zero (bootstrap p = 0.8934; the Welch t of 0.3523 gives
-p = 0.7266). Both coefficients sit on zero, which says the model has
-essentially no cross-sectional ranking ability in either period. With no skill to
-inflate, the indirect test has nothing to detect and stays silent. The price panel
-for this run spans 1158 trading days across the 50 names with no fully missing
-series.
-
-| Window | Information coefficient | n |
-|---|---|---|
-| Pre-cutoff (memorisable) | 0.0043 | 24 |
-| Post-cutoff (out of sample) | -0.0289 | 25 |
-| Gap (pre minus post) | 0.0333 | |
-
-Bootstrap 95% interval on the gap [-0.1611, 0.1780], p = 0.8934.
-
-### Test 2: direct recall
-
-The direct probe tells a different story for direction, and the same null story
-for magnitude. Pooled over every name and month in each window, balanced accuracy
-on the sign of the return is 0.6111 before the cutoff and 0.4940 after it, a gap
-of 0.1171. The post-cutoff figure sits at the chance level of one half, which is
-what an unseen period should produce. The Matthews correlation coefficient on the
-same direction calls is 0.2360 before and -0.0234 after, agreeing that the
-post-cutoff signal is absent. The raw hit rate, kept for transparency, moves with
-balanced accuracy because the class balance is near even (see @sec-controls), at
-0.6125 before and 0.5064 after.
-
-Magnitude shows no such gap. Mean absolute recall error is 7.16 percentage points
-before the cutoff and 7.89 after, a difference of 0.73 points that the bootstrap
-cannot separate from zero (p = 0.5034). The model remembers which way a pre-cutoff
-stock moved better than chance, but not by how much.
-
-| Metric | Pre | Post | Gap | Bootstrap p | Welch p |
-|---|---|---|---|---|---|
-| Balanced accuracy | 0.6111 | 0.4940 | +0.1171 | 0.0130 | 0.1931 |
-| Matthews correlation | 0.2360 | -0.0234 | +0.2593 | 0.0194 | 0.2704 |
-| Raw hit rate | 0.6125 | 0.5064 | +0.1061 | 0.0312 | 0.0861 |
-| Absolute error (pct pts) | 7.16 | 7.89 | -0.73 | 0.5034 | 0.3220 |
-
-The primary significance for the directional finding is the balanced-accuracy
-bootstrap p of 0.0130, on a price panel of 1182 trading days across the 50 names
-with no fully missing series.
-
-## Controls {#sec-controls}
-
-The directional result is small in absolute terms, so the controls carry most of
-the weight. Each asks whether the gap could be an artefact rather than memory.
-
-### Class balance and the metric basis
-
-Balanced accuracy averages the accuracy on actually-up names with the accuracy on
-actually-down names, so a predictor that always says "up" scores one half whatever
-the share of up months. The raw hit rate does not have this property, so a
-difference between the two can in principle reflect class imbalance rather than
-skill. Here it does not. The pooled fraction of name-months that actually rose is
-0.5042 before the cutoff and 0.5144 after it, both close to one half, and at the
-pooled level a positive rate near one half forces the hit rate and balanced
-accuracy to coincide, which they do. The directional gap is therefore not an
-imbalance artefact.
-
-Two points on how the directional metrics are defined. Balanced accuracy and the
-Matthews coefficient are computed on a single pooled confusion matrix for the
-window, every name-month under one denominator, rather than as an average of
-monthly values. The pooled form is the standard definition and is the one that
-reconciles with the raw hit rate; an average of monthly balanced accuracies
-instead weights months equally, which both departs from the standard definition
-and understates the pre-cutoff figure, so it is not used. The pooled base rate is
-likewise a name-month fraction, not a fraction of months.
-
-### Permutation null
-
-The permutation null asks whether the pipeline manufactures a pre/post gap when
-the model's directions carry no information. Within each window the pairing of
-recalled direction with realised direction is permuted while the window's
-marginals are held fixed, which makes a permutation a hypergeometric draw of the
-diagonal counts. Fifty thousand draws give a null distribution of the gap, against
-which the observed 0.1171 is read.
-
-The permutation is done within months. All names in a month share one market
-regime, so their direction outcomes are correlated, and a permutation that
-respects this resamples whole months. On that basis the gap sits at p = 0.0343,
-close to the bootstrap value of 0.0130 and consistent with it, since both treat
-the month as the unit. A variant that permutes freely across all name-months in a
-window returns p = 0.00002. That figure is optimistic by roughly three orders of
-magnitude because it treats the 50 correlated names within a month as independent,
-which inflates the effective sample size and narrows the null. The within-month
-permutation is the one reported, and the bootstrap remains the primary
-significance.
-
-### Placebo cutoff
-
-If the gap reflects the model's true cutoff rather than a general tendency for
-older data to be easier, then a false boundary placed entirely after the real
-cutoff should show nothing. The post-cutoff window is split in half, with the
-first half running 2024-04 to 2025-03 over 12 months and the second 2025-04 to
-2026-04 over 13 months, both genuinely unseen. Balanced accuracy is 0.5030 in the
-first half and 0.4870 in the second, a gap of 0.0160. Neither the bootstrap nor
-the within-month permutation separates it from zero (p = 0.2882 and p = 0.2429),
-and the Welch t agrees (p = 0.7715). There is no gradient across a boundary the
-model never had.
-
-### Trajectory by year
-
-Pooling balanced accuracy into calendar-year buckets shows where the change sits.
-
-| Year | Window | Balanced accuracy | Name-months |
+| Subject | Provider | Documented cutoff | Status |
 |---|---|---|---|
-| 2021 | pre | 0.5178 | 150 |
-| 2022 | pre | 0.5916 | 600 |
-| 2023 | pre | 0.5821 | 450 |
-| 2024 | post | 0.4948 | 450 |
-| 2025 | post | 0.4899 | 600 |
-| 2026 | post | 0.5091 | 200 |
+| `llama-3.3-70b-versatile` | Groq | 2023-12 | **Retired mid-study**; 49 cached months are the sole record |
+| `gpt-oss-120b` | Groq | 2024-06 | Complete, 55 months attempted |
+| `gemini-2.5-flash` | Google | 2025-01 | Partial (22 of 55 months); free tier caps at 20 requests/day |
+| `llama-4-scout` | Together | 2024-08 | Registered, not run (provider not provisioned) |
 
-The drop is a step at the cutoff rather than a slope. The two years just before
-the boundary sit near 0.59, then the figure falls to roughly one half for every
-post-cutoff year and stays there, with 2026 no lower than 2024. A general
-"older is easier to recall" effect would decline smoothly with age, and the oldest
-year, 2021, would be the strongest. Instead 2021 is the weakest of the pre-cutoff
-years at 0.5178, close to chance. The pattern fits a model that recalls the period
-just before its cutoff and falls to chance the moment it crosses into data it
-never saw.
+Two provenance notes matter for reproducibility:
 
-<!-- TODO: figure. A bar or line chart of balanced accuracy by year bucket, with a
-vertical marker at the 2023-12-31 cutoff, would make the step visible at a glance.
-None is generated yet. -->
+- Groq **retired** `llama-3.3-70b-versatile` during this work (HTTP 404,
+  `model_not_found`). Its cached responses can no longer be regenerated at any
+  price, and its six buffer months, never queried under v1, are permanently
+  unobtainable. The registry carries an `available` flag so a reproduction
+  attempt fails loudly rather than reporting an empty panel.
+- Gemini 2.5 Flash's cutoff is cited to the DeepMind model card PDF, not to
+  `ai.google.dev/gemini-api/docs/models`. That page carried a knowledge-cutoff
+  column when v1 cited it and no longer does; the citation was re-anchored to a
+  primary document that still states the date.
 
-## Limitations
+### The probe {#sec-probe}
 
-The effect is directional only. The model recalls the sign of a past monthly move
-above chance but not its size, so the finding is about coarse memory rather than
-precise recall. The size of the effect is itself modest. A pre-cutoff balanced
-accuracy of 0.61 is meaningfully above one half but far from perfect recall, and a
-practitioner should read it as a measurable leak rather than a large one.
+At each grid month the model is asked, at temperature 0, to recall the total
+monthly return of each of the 50 names **from memory, with no price data in the
+prompt**, returning strict JSON. One call per month covers the whole
+cross-section.
 
-The evidence is one model on one universe. The cross-section is 50 large US names
-chosen because they traded across the whole span, which builds in survivorship at
-the selection stage even though the point-in-time mask handles within-sample
-listing dates. A universe assembled from a contemporaneous index snapshot for each
-date would remove that. The post-cutoff window is also short, a little over two
-years, although the placebo split and the year buckets give some assurance that
-the gap is not a within-window recency effect.
+This is a pure memory check: it requires no forecasting ability, so a null
+result cannot be blamed on the model lacking skill. The recall task carries its
+own system prompt, which the cache key folds in, so it can never collide with
+v1's forecast-framed ranking task.
 
-Significance depends on the inference method, and the document reports the spread
-rather than the most favourable number. The balanced-accuracy gap is significant
-by the moving-block bootstrap at p = 0.0130 and by the within-month permutation at
-p = 0.0343, but the equal-weight Welch t on the per-month series reaches only
-p = 0.1931. The bootstrap and the permutation are preferred because they treat the
-month as the unit, which matches the dependence in the data, but a reader who
-weights months equally would call the result suggestive rather than established.
+### Data hygiene {#sec-data}
 
-## Reusability
+Prices are point-in-time adjusted closes. Monthly returns are month-end over
+prior month-end — the conventional figure a model would have encountered in
+training. A per-ticker `available_from` mask drops a name from a month it did
+not yet trade in, guarding survivorship. No backward filling is applied anywhere.
 
-The harness is model-agnostic, so any other LLM can be measured by adding a client
-that returns the same JSON shape and pointing the configuration at it. The pinned
-identifier and the frozen dates make a run deterministic, and the disk cache means
-a published number can be reproduced from it exactly, without re-querying the
-model. The Groq subject runs on a free tier that needs no payment method, with a
-daily request budget that covers a full pass of the benchmark, so the directional
-probe can be reproduced at no cost. A subject with an earlier cutoff would widen
-the post-cutoff window, which is the natural next step for testing whether the step
-at the boundary holds across models.
+### Refusals are data {#sec-refusal-data}
 
-## References
+Asked about a month past its cutoff, a model may decline rather than confabulate.
+Providers enforcing JSON mode surface this as an HTTP 400 carrying the model's
+plain-text reply. v2 catches that, caches it as
+`{"scores": {}, "refused": true, "detail": ...}`, and carries it into the panel
+as a flag. A refusal is a measurement this benchmark reports (@sec-refusal), not
+a failure that should abort a sweep.
+
+## Scoring {#sec-scoring}
+
+Each month's answer is scored as a cross-sectional Spearman rank correlation.
+Spearman rather than Pearson because the model's stated percentages are invented
+and their scale carries no information; only the ordering is taken seriously.
+
+Three demeanings are computed from the same responses.
+
+| Scoring | Removed | Measures |
+|---|---|---|
+| `raw` | nothing | level plus cross-section, as v1 pooled them |
+| `xs` | the month's mean, both sides | the dollar-neutral cross-sectional bet |
+| `2w` | also each name's own average, within a segment | month-specific deviation only |
+
+Note an invariant, asserted in `tests/unit/test_portfolio.py`: demeaning within a
+month is a monotone shift, so it cannot change ranks. `raw` and `xs` therefore
+give *identical* Spearman ICs and identical portfolio weights. They differ only
+in which realised return the book is paid on. The contrast that separates level
+from cross-section is between pooled sign accuracy (v1) and the cross-sectional
+IC — not between `raw` and `xs`.
+
+### Where the memory lives {#sec-where}
+
+Decomposing the registered subject:
+
+| Component | Pre-cutoff | Post-cutoff |
+|---|---:|---:|
+| Month-level direction call | 0.708 | 0.680 |
+| Within-month rank IC | **+0.166** | −0.019 |
+
+The level call barely moves across the cutoff; the cross-section collapses
+completely. A long-short book neutralises the first and holds the second, so
+market-neutral construction concentrates exposure to precisely the contaminated
+component. This inverts the intuition that leakage is a "remembering the bear
+market" phenomenon that neutrality defends against.
+
+### The segment problem {#sec-segment}
+
+This is the subtlest choice in the codebase and getting it wrong inverts a
+conclusion.
+
+A model with a standing tilt — a permanent preference for mega-cap technology,
+say — scores a high IC in any period where that tilt happened to pay, with no
+month-specific memory whatsoever. Separating the two requires removing each
+name's own average and asking what survives. The question is: *over what stretch*
+should the name average be taken?
+
+Taking it over a whole pre-cutoff window fails when behaviour is not homogeneous
+across that window. If the model answers erratically early and then settles into
+a near-constant template, the ticker means are dominated by the erratic months
+and barely touch the template months, which survive demeaning and are then
+misread as month-specific recall.
+
+That is not hypothetical. It is what the registered subject does:
+
+| Segment | Months | IC (`xs`) | IC (`2w`, window-level) | IC (`2w`, segment-local) | Within-segment repetition |
+|---|---:|---:|---:|---:|---:|
+| 2021-10 → 2022-12 | 15 | +0.161 | +0.172 | **+0.116** | +0.10 |
+| 2023-01 → 2023-09 | 9 | +0.174 | +0.178 | **+0.001** | +0.38 |
+| 2024-04 → 2026-04 | 25 | −0.019 | −0.042 | −0.042 | +0.75 |
+
+The last column is the mean *pairwise* rank correlation among the months of that
+segment alone. It is a within-segment quantity and is not the same number as the
+leave-one-out statistic $T_t$ of @sec-template, which averages each month against
+every other month on the grid; $T_t$ is bounded below in a mixed sample and so
+reads lower. Both are reported because the first describes a segment's internal
+homogeneity and the second is the per-month series a changepoint runs on.
+
+The two pre-cutoff stretches are indistinguishable on the raw cross-sectional IC.
+Under segment-local demeaning they are opposites. The first is genuine
+month-specific recall; the second is a standing tilt that fit the 2023 rally, and
+is *not* memorisation despite sitting a full year inside the documented training
+window.
+
+`segment` is therefore a first-class column on the panel, defaulting to the
+window label and refined once a behavioural regime change has been located. The
+segment-local estimator is the conservative one and carries the headline.
+
+**The boundary is chosen without reference to returns.** It comes from the
+label-free changepoint search of @sec-labelfree, which never sees a realised
+return. The segmentation therefore cannot have been selected to flatter the IC
+contrast it is later used to explain. Segmentation is applied only when the
+changepoint clears a permutation test at $\alpha = 0.05$; otherwise the window
+stays whole. `gpt-oss-120b` is consequently not segmented.
+
+**Interpretation.** The effective contamination boundary precedes the documented
+cutoff by roughly a year. That is what one expects if retrospective commentary
+about a month — the annual reviews, the datasets, the "year in markets" pieces
+that make a month's cross-section memorable — is mostly written well after the
+month itself. A December 2023 corpus is rich in retrospectives of 2021–22 and
+thin on 2023.
+
+## Economic translation {#sec-portfolio}
+
+An information coefficient is the right statistic in the wrong currency. The
+claim that lands is not "IC falls by 0.19" but "the same signal, backtested the
+way anyone would backtest it, shows Sharpe 2 inside the training window and
+nothing outside".
+
+Construction is deliberately the dullest available, so nothing can be blamed on
+portfolio engineering: rank the cross-section, centre the ranks to zero net
+exposure, scale to gross exposure 2.0, hold one month, rebalance. No optimiser,
+no shrinkage, no leverage target, no transaction costs. Costs are omitted on
+purpose — including them would only *reduce* the in-window Sharpe, and the point
+is that the in-window Sharpe is spurious to begin with.
+
+| Window | Months | Mean/mo | Ann. return | Vol/mo | Sharpe | Max DD | Hit rate |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Pre-cutoff | 24 | +4.09% | +49.1% | 6.62% | **+2.14** ± 0.77 | −14.9% | 0.83 |
+| Post-cutoff | 25 | +0.72% | +8.7% | 6.21% | **+0.40** ± 0.70 | −20.5% | 0.56 |
+
+Standard errors are Lo's iid approximation, $\widehat{\mathrm{SE}}(\mathrm{SR}) =
+\sqrt{(1 + \mathrm{SR}^2/2)/n}$, annualised. Under the `2w` payout the contrast is
+similar and starker in sign: +0.83 pre against −0.92 post.
+
+## Label-free detection {#sec-labelfree}
+
+Every test above needs ground truth. That limits it to periods with data and
+makes it unusable where outcomes cannot be seen. Two channels detect
+contamination from the responses alone.
+
+### Response-template collapse {#sec-template}
+
+Asked about a month it has coverage for, the model retrieves month-specific
+content, so its ordering of the names changes month to month. Asked about a
+month it has no coverage for, it falls back on a standing template that is nearly
+identical every time. The diagnostic is how much a month's answer resembles the
+model's *other* answers: for each month, the mean rank correlation of its
+ordering against every other month's.
+
+$$T_t = \frac{1}{|M| - 1}\sum_{u \in M,\, u \neq t} \rho_{\text{Spearman}}\big(s_{\cdot,t},\, s_{\cdot,u}\big)$$
+
+Leave-one-out against *all* other months, rather than against the previous month,
+is deliberate. Adjacent months are genuinely correlated in the market, so a model
+that recalls two consecutive months *correctly* shows high lag-1 autocorrelation
+for an entirely legitimate reason. Averaging over distant, uncorrelated months
+removes that confound. Lag-1 is reported as a companion.
+
+| Statistic | Pre-cutoff | Post-cutoff |
+|---|---:|---:|
+| Template similarity $T_t$ | +0.052 | +0.411 |
+| Lag-1 rank autocorrelation | +0.383 | +0.693 |
+| Within-month dispersion of recalled returns | 4.81 | 3.57 |
+
+Because $T_t$ is a per-month series requiring no labels, it can be swept across
+the calendar to *locate* the boundary. A binary-segmentation changepoint search
+takes the split maximising a two-sample $t$, signed so that only a *rise* in
+template similarity counts. The statistic is calibrated by permutation, because
+the maximum over ~45 candidate splits is upward biased and an uncalibrated $t$
+would look significant on noise.
+
+For the registered subject: changepoint at **2022-12**, statistic 7.39,
+permutation $p = 0.010$ — recovering, from responses alone, the same boundary the
+return-scored segment analysis independently finds.
+
+### Refusal {#sec-refusal}
+
+Some models skip the inference and say so. `gpt-oss-120b` declines outright:
+
+| Window | Months | Refusal rate |
+|---|---:|---:|
+| Pre-cutoff | 30 | 7% |
+| Buffer | 6 | 83% |
+| Post-cutoff | 19 | **100%** |
+
+This is the most direct detector available and needs no statistics at all. It
+also carries the practical point of the whole benchmark. A model that refuses
+cannot be used to build a contaminated backtest — there is nothing to backtest.
+The risk is concentrated entirely in models that answer anyway.
+
+Llama 3.3 70B refused **nothing**: all 49 months answered with confident,
+specific, fabricated percentages, including months two years past its cutoff.
+Refusal rate and leakage are two ends of one axis, and reporting them together
+turns "this model leaks" into "this model leaks *and* will never warn you".
+
+Note the complementarity: because `gpt-oss-120b` refuses its whole post window,
+it has no post-cutoff ICs and its template-collapse changepoint is not
+significant ($p = 0.26$) — there is no collapse to find among months it answered.
+For such a model, refusal *is* the detector.
+
+## Inference {#sec-inference}
+
+### Moving-block bootstrap {#sec-bootstrap}
+
+Monthly series of this kind are serially dependent — a regime persists for
+several months — so an iid bootstrap or a naive two-sample $t$ understates the
+standard error. Gaps are tested by resampling contiguous blocks (length 3
+$\approx n^{1/3}$, 10,000 replicates, seed 42). A $p$-value is never reported as
+exactly zero; the resolution floor is $1/n_{\text{rep}}$.
+
+An empty window returns NaN rather than resampling an empty array. This matters:
+a subject that declines its entire post window would otherwise be handed a
+$p$-value computed from nothing, and a spurious $p = 10^{-4}$ is exactly the kind
+of number that survives into a results table unnoticed.
+
+### Counterfactual-date ablation {#sec-cfdate}
+
+The sharpest test of month binding, and it costs nothing — it re-scores cached
+responses. Score month $M$'s answer against a *different* month's realised
+returns, over derangements of the month labels (rejection-sampled so no month
+keeps its own returns; a "shuffled" set containing true pairings would bias the
+null toward the observed statistic). Entity knowledge is untouched; only the
+correspondence between entity and date is broken.
+
+| Window | IC, true pairing | IC, shuffled | $p$ |
+|---|---:|---:|---:|
+| Pre-cutoff | +0.166 | −0.007 ± 0.065 | **0.004** |
+| Post-cutoff | −0.019 | −0.018 ± 0.018 | 0.540 |
+
+Pre-cutoff, the model's answer for a given month is informative about that month
+and about no other. Post-cutoff there is no date binding at all. Note also the
+null's dispersion: 0.065 pre against 0.018 post — mismatched pairings vary
+pre-cutoff because the answers vary, and barely vary post-cutoff because they are
+a template. The collapse shows up even in the null.
+
+### Mismatched-month Sharpe null {#sec-cfsharpe}
+
+A 24-month Sharpe cannot be quoted bare. A random signal on 50 names over 24
+months produces a null Sharpe with standard deviation near 0.75, so an
+unqualified 2.14 invites the obvious objection. Re-pairing months supplies the
+null non-parametrically and, unlike a synthetic noise signal, preserves both the
+real return distribution and the real structure of the model's answers.
+
+| Window | Sharpe | Null | $p$ |
+|---|---:|---:|---:|
+| Pre-cutoff | +2.14 | −0.03 ± 0.76 | **0.004** |
+| Post-cutoff | +0.40 | +0.46 ± 0.16 | 0.644 |
+
+The post-cutoff Sharpe of 0.40 is fully explained by the static template drifting
+with the market. It is not residual skill.
+
+### Placebo cutoffs {#sec-placebo}
+
+For the cross-model design, the estimate is re-run with every subject assigned a
+*random* cutoff, holding responses and returns fixed. This generalises v1's
+single hand-placed placebo boundary to the whole distribution of alternatives.
+
+## The staggered-cutoff design, and why it is not identified {#sec-did}
+
+A single-subject pre/post contrast has a confound it cannot address: the pre and
+post months are different calendar periods, so "the model scores better before
+its cutoff" and "2022 happened to be an easier cross-section to rank than 2025"
+predict the same data.
+
+Staggered cutoffs settle it. Because documented cutoffs differ, one calendar
+month is inside one model's window and outside another's, so with month fixed
+effects the comparison is *within* a month:
+
+$$y_{m,t} = \alpha_m + \gamma_t + \beta\,\mathrm{Pre}_{m,t} + \varepsilon_{m,t}$$
+
+$\gamma_t$ absorbs everything common to a month — regime, dispersion, how
+rankable the cross-section was. A period effect can no longer masquerade as
+leakage. The design runs on three outcomes, one of which (`template`) and another
+of which (`refused`) require no returns at all.
+
+Three findings emerged from implementing it, and all three are reported because
+each is a trap.
+
+**Two subjects can never identify it.** With exactly two subjects, every month in
+which they disagree has the later-cutoff model inside its window and the earlier
+outside — always, by construction. On that sample $\mathrm{Pre}$ is a relabelling
+of model identity, collinear with the model fixed effect. Least squares still
+returns a number and that number is meaningless. `did_estimate` regresses the
+treatment indicator on the fixed effects and refuses at $R^2 \geq 0.999$.
+
+**Non-identifying months must be dropped, not merely ignored.** In a month where
+all subjects share a label, $\mathrm{Pre}$ is collinear with that month's dummy.
+Leaving those rows in makes the design rank deficient, and the minimum-norm
+least-squares solution smears the treatment coefficient across collinear dummies
+— biasing both the estimate and the placebo distribution it is compared against.
+Dropping them also makes the effective sample explicit.
+
+**The wild cluster bootstrap is degenerate here.** The usual few-clusters
+correction resamples cluster-level weights, but the clusters are months and the
+regression already carries month fixed effects, which absorb exactly the
+variation the weights perturb. It was removed in favour of the placebo-cutoff
+randomisation, which is the design-appropriate null. Simulation confirms the
+month-clustered SE is optimistic — mean reported SE 0.040 against a true
+estimator dispersion of 0.067 — which is asserted as a test.
+
+**Current status: not identified.** Llama 3.3 (2023-12) and gpt-oss-120b
+(2024-06) have *nested*, not crossing, windows. There is no month where one is
+pre-cutoff and the other post, so there are **zero** identifying months and the
+estimator correctly refuses.
+
+Completing it requires 19 further Gemini 2.5 Flash months (2024-06 → 2025-12),
+which would supply 7 identifying months — of which only one (2024-10) is
+three-way and therefore breaks the collinearity. That subject's free tier caps at
+20 requests per day, so it is one day of quota away, not a redesign. Even then
+the design would rest on a single three-way month and should be read as a
+consistency check, not as the primary identification.
+
+**The primary identification is within-subject**: the counterfactual-date
+ablation (@sec-cfdate) and the mismatched-month Sharpe null (@sec-cfsharpe). Both
+hold the calendar period fixed and vary only the pairing, so neither is exposed
+to the period confound the DiD was designed to address.
+
+## Threats to validity {#sec-threats}
+
+**Single reported subject.** The full pre/post contrast rests on Llama 3.3 70B.
+`gpt-oss-120b` refuses its whole post window, and Gemini is partial. The
+cross-subject evidence is confined to the label-free detectors.
+
+**Power.** The deep-segment contrasts, which are the cleanest statements of the
+effect, are estimated on 15 pre-cutoff months and are *not* significant at 5%:
+`2w` gap +0.158 ($p = 0.059$), `xs` gap +0.180 ($p = 0.098$). The significant
+results are the full-window `xs` gap ($p = 0.017$), the counterfactual-date test
+($p = 0.004$), the Sharpe null ($p = 0.004$) and the changepoint ($p = 0.010$).
+Concentrating the effect sharpens the point estimate and shrinks the sample; both
+are reported.
+
+**Universe.** Fifty US large caps are the most-written-about equities in the
+corpus. The effect is plausibly an upper bound and should not be extrapolated to
+small caps or non-US markets without re-running.
+
+**A single cutoff per model.** Vendors document one date, but training corpora
+are assembled over time and post-training data mixes are not disclosed. This is
+why the buffer exists and why the behavioural boundary is estimated rather than
+assumed.
+
+**Survivorship in the universe.** The 50 names were liquid large caps as of
+construction. The `available_from` mask handles listing dates but not the
+selection of the list itself.
+
+**Prompt framing.** Leakage is prompt-gated (@sec-framing). The magnitudes here
+are properties of the recall framing, not of the model alone.
+
+## Prompt framing {#sec-framing}
+
+v1's forecast-framed ranking probe and v2's recall probe are the same model, the
+same names and the same months, differing only in what the model is asked to do:
+
+| Framing | Pre-cutoff IC |
+|---|---:|
+| Forecast ("which will outperform next month") | +0.004 |
+| Recall ("what did each return last month") | **+0.166** |
+
+Asked to forecast, the model produces nothing. Asked to recall, it hands over its
+memorised cross-section. A practitioner can therefore hold a badly contaminated
+model, measure it under a forecast framing, and find it clean. `stats/leakage.py`
+is retained in the codebase for this reason.
+
+## Reproducibility {#sec-repro}
+
+`SEED = 42`, single-threaded, pinned dependencies, full type hints
+(`mypy --strict`, 39 files), 96 unit tests with no network access.
+
+Responses are cached on disk keyed by SHA-256 of (model, prompt, system prompt).
+`scripts/analyse.py` regenerates every published number **offline**, with no API
+key; `OfflineClient` raises on a cache miss rather than silently falling back to
+the network, so a "reproduction" cannot quietly become a fresh run. Every figure
+in the README is rendered from `results/v2/` by `scripts/update_readme.py`; a
+missing figure renders as an explicit marker rather than a plausible blank.
+
+The response and price caches **are tracked in git**, reversing v1's policy. v1
+excluded them as "regenerated deterministically from the pre-registered config".
+That justification held only while every subject was still served. With
+`llama-3.3-70b-versatile` retired, its cached responses are the sole record of
+the registered result, and a gitignored cache would have made the headline
+finding unreproducible by anyone, including its author.
+
+## Relationship to v1 {#sec-relationship}
+
+v1 — code, paper and results — is preserved at git tag `v1-pooled-sign`. Its
+headline finding (balanced accuracy 0.611 vs 0.494, $p = 0.013$) is reproduced
+exactly by the v2 pipeline and is now understood as a diluted, partly
+misattributed view of the cross-sectional effect documented here: it mixes the
+market call with the cross-section, and it counts the 2023 standing tilt as
+memorisation.
+
+## References {.unnumbered}
 
 ::: {#refs}
 :::
