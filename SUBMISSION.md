@@ -1,7 +1,34 @@
 # Submission
 
 Target venue: the ICAIF 2026 workshop on LLMs and Generative AI for Finance.
-Non-archival, ACM `sigconf`.
+Non-archival.
+
+## Venue requirements, confirmed from the workshop page
+
+**Length: no limit.** There is no page cap and no strict format requirement. The
+paper is five pages and stays that way. It is not padded to look longer and not
+cut to fit a limit that does not exist.
+
+**Format: ACM `sigconf` recommended, open format accepted. Submission is PDF.**
+The paper uses `\documentclass[sigconf,nonacm]{acmart}`.
+
+**Review is single-blind: authors are known to reviewers.** The paper is *not*
+anonymised. Real name and Imperial affiliation appear on it, which is what
+`sigconf` does by default. The `anonymous` class option is **not** present and
+must not be added; if it ever appears in `paper/main.tex`, drop it.
+
+**Code link.** Single-blind review means there is no identity to protect, so the
+repository is linked from a title-page footnote in the paper as well as from the
+reproducibility section.
+
+## Two things that are irreversible at submission
+
+**A reviewer commitment is required.** At least one author must agree to serve as
+a reviewer. As sole author that is Bach Nguyen.
+
+**The author list locks at submission and cannot be changed afterwards.** If an
+advisor or coauthor should be on this paper, that decision has to be made before
+submitting, not after.
 
 ## Building
 
@@ -56,9 +83,16 @@ about language models is made, and no trading strategy is proposed.
       primary subject and the cache provenance
 - [x] No API keys in the working tree or in any commit reachable from any ref
 - [x] Licence file present and consistent with `pyproject.toml`
-- [ ] Anonymise for review if the workshop requires it (currently author-visible)
-- [ ] Page limit confirmed against the workshop call
-- [ ] Camera-ready template confirmed (`sigconf` assumed)
+- [x] No length limit; five pages stands as written
+- [x] Single-blind, non-anonymous: author and affiliation on the paper, no
+      `anonymous` class option
+- [x] Repository linked from the paper
+- [ ] **Push `preprint` to `origin`.** The link in the paper resolves to a
+      repository whose default branch is still `master`, which carries the v1
+      design. Until the v2 work is pushed and made the visible default, the
+      footnote points a reviewer at the superseded project.
+- [ ] Author list final before submitting (locks at submission)
+- [ ] Reviewer commitment acknowledged in the submission form
 
 ## Repository state at submission
 
