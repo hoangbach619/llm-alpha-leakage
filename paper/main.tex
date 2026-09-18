@@ -192,7 +192,7 @@ Four recent efforts sit closest to our instruments.
 query per firm-date and show it collapses to zero just after the cutoff, then use
 it as a regressor to detect contamination in a forecast-accuracy regression;
 that test needs realised outcomes, and their boundary is sharp at the documented
-cutoff where ours sits a year early (Section~\ref{sec:segment}).
+cutoff where ours sits a year early, which Section~\ref{sec:boundary} reconciles.
 \citet{eliseev2026fakedate} perturb the date in the prompt and test forecast
 sensitivity, in macroeconomic forecasting; we perturb the pairing after the fact,
 on cached responses, which costs nothing and preserves both marginals.
@@ -345,15 +345,49 @@ opposites: \LlamaSegDeepTwoW{} against \LlamaSegLateTwoW. Under window-level
 demeaning both read as recall, at \LlamaSegDeepWindow{} and \LlamaSegLateWindow,
 and the later stretch is misclassified.
 
-The later stretch sits a full year inside the documented training window and
-shows no month-specific memory. One reading is that most retrospective commentary
-about a month is written well after the month itself, so a corpus with a
-\LlamaCutoff{} cutoff is richer in accounts of 2021 and 2022 than of 2023. We do
-not test that mechanism here.
-
 The boundary at \LlamaBoundary{} comes from the changepoint search of
 Section~\ref{sec:labelfree}, which never sees a realised return. The segmentation
 therefore cannot have been chosen to flatter the contrast it is used to explain.
+
+\subsection{Reconciling an early boundary with exact-value recall}
+\label{sec:boundary}
+
+The later stretch sits a full year inside the documented training window and
+shows no month-specific memory. Two published results locate the same kind of
+boundary somewhere else. \citet{gao2025lookahead} find their date-only recall
+statistic collapsing to zero just after the documented cutoff, and
+\citet{lopezlira2025memorization} report exact recall of financial values before
+the cutoff and none after. Their boundaries fall where the vendor says they
+should. Ours falls twelve months early.
+
+The measurements are not in conflict, because they are different functions of the
+same corpus. Exact-value recall is a threshold: one retrievable mention of a
+number is enough to reproduce it, so the statistic survives wherever any account
+of the period reached the training data. A cross-sectional ranking is a density.
+Ordering \UniverseSize{} names within a month requires that month's outcomes to
+be represented across the cross-section, and scattered mentions of a few of the
+largest names will not do it. Coverage of a given month keeps accumulating for
+years after the month itself, through retrospective writing that has the outcome
+in hand. A corpus closing in \LlamaCutoff{} therefore holds years of accumulated
+coverage of 2021 and 2022 against whatever was written about 2023 within months
+of it happening. That thin tail is enough for the threshold statistic and not for
+the density one, which fixes the order of the two boundaries rather than leaving
+it free: the ranking signal has to fail first.
+
+Our own label-free series is consistent with this and was measured without
+returns. Month-to-month repetition in the later stretch is \LlamaSegLateRep,
+against \LlamaSegDeepRep{} in the deep stretch and \LlamaTemplatePost{} after the
+cutoff. Through 2023 the model is already answering close to the way it answers
+about months it has no coverage of at all, a year before the vendor's boundary.
+
+This is a reconciliation and not a result. It carries a test on this subject that
+we do not run: an exact-value probe on the same grid should hold its accuracy
+through 2023 and break at \LlamaCutoff{}, while the ranking signal is already
+gone by \LlamaBoundary. Finding both boundaries in the same place would leave the
+early break unexplained. What the segment analysis establishes without that probe
+is narrower and sufficient for the protocol: a documented cutoff is the wrong
+split for a ranking signal, and splitting there reads a year of standing tilt as
+recall.
 
 \section{Breaking the date binding}
 \label{sec:cfdate}
