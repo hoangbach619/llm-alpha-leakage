@@ -2,10 +2,14 @@
 
 ## Copy-edit and camera-ready pass, 2026-09-18
 
-Audit of `paper/main.tex` and the bibliography before any change. Nothing has
-been modified. Items are graded CLAIM (touches a claim, needs your decision,
-not fixed silently), MECHANICAL (safe to fix once the plan is approved) and
-VERIFIED (checked and clean).
+**Status: C1 to C4 resolved on your decisions; all mechanical items closed
+except three BibTeX warnings that cannot be closed without inventing a field.**
+See the two corrections at the end of this section: one audit item was a false
+alarm, and the verification sweep found two bibliography errors the first audit
+had missed.
+
+Audit of `paper/main.tex` and the bibliography. Items are graded CLAIM (touches a
+claim, needed your decision), MECHANICAL and VERIFIED.
 
 Baseline: `make verify` passes, the paper compiles to five pages with zero
 errors and no undefined references, and every macro used resolves.
@@ -98,6 +102,40 @@ what counts as required prior art for a benchmark paper is a scope judgment.
 
 Flagging rather than acting: either cite Sarkar and Vafa or remove the dead
 entry, and tell me whether you want a wider prior-art sweep.
+
+---
+
+### Corrections to this audit
+
+**M7 was a false alarm.** The audit reported that decimals do not align in the
+numeric table columns. On inspection every numeric column is produced by a single
+format specifier, so all values in a column carry the same number of decimal
+places and right-alignment aligns the decimal points. No `siunitx` change was
+needed and none was made. Checked programmatically across all four generated
+tables.
+
+**Two bibliography errors the first audit missed.** Verifying every entry against
+the published record, rather than checking only that entries were structurally
+complete, turned up two content errors:
+
+- `gao2025lookahead` carried the title "A Test of Lookahead Bias in LLM
+  Forecasts". The paper is "Detecting Lookahead Bias in LLM Forecasts"
+  (arXiv:2512.23847). Corrected.
+- `li2025profitmirage` carried a comment naming the benchmark FinLeak-Bench. It
+  is FinLake-Bench. Corrected.
+
+The first audit checked field completeness and treated the entries as correct
+because they parsed. Completeness is not correctness, and for this paper in
+particular the bibliography has to be right.
+
+**Three BibTeX warnings remain and are not closeable honestly.** ICLR supplies no
+publisher and no page numbers, so `shi2024detecting` keeps two warnings.
+Phipson and Smyth is Article 39 of the issue, which was verified, but
+ACM-Reference-Format requires `articleno` and `numpages` together and the page
+count could not be verified; setting `articleno` alone produced three warnings
+instead of one, so neither field is set. The reason is recorded beside the entry
+in `paper/references.bib`. Inventing a page count in a paper about language
+models fabricating specifics is not a trade worth making.
 
 ---
 

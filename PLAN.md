@@ -2,8 +2,12 @@
 
 ## Copy-edit and camera-ready pass, 2026-09-18
 
-Plan for tasks 1 to 5. Written before any change. Findings are in
-[NOTES.md](NOTES.md).
+Plan for tasks 1 to 5. Findings are in [NOTES.md](NOTES.md).
+
+**Progress.** Mechanical items done (commit `203da6f`). Citation verification
+done and the related-work section rewritten on your C1 to C4 decisions (commit
+`e8384dc`). Remaining: CCS strings, awaiting your approval; the de-AI pass over
+the sections not yet reread; `REFEREE.md`; `CHECKLIST.md`; the final build.
 
 Target: ICAIF 2026 workshop on LLMs and Generative AI for Finance, non-archival,
 single-blind, PDF, no length limit, deadline 7 October 2026.
