@@ -232,15 +232,14 @@ a Sharpe ratio above two from a model that is reciting the answer.
 
 Every subject is scored on one pre-registered monthly grid: \UniverseSize{}
 liquid US large caps, \GridFirst{} to \GridLast{}, fixed before any subject was
-run. Each subject's
-pre-cutoff and post-cutoff labels are then derived from its own documented
-cutoff, with \BufferMonths{} months either side excluded as ambiguous. Vendors document
-cutoffs to month precision at best, and commentary about a month keeps being
-written for months afterwards, so the boundary is a band.
-
-A shared grid makes subjects comparable. Per-subject date lists, which an earlier
-version of this work used, confound any difference between two models with the
-difference between the calendar periods they were scored on.
+run. One grid across all subjects is what makes two of them comparable at all,
+since the per-subject date lists an earlier version of this work used confound
+any difference between two models with the difference between the calendar
+periods they were scored on. Each subject's pre-cutoff and post-cutoff labels are
+derived from its own documented cutoff, with \BufferMonths{} months either side
+excluded as ambiguous. Vendors document cutoffs to month precision at best, and
+commentary about a month keeps being written for months afterwards, so the
+boundary is a band.
 
 \subsection{The probe}
 
@@ -261,8 +260,8 @@ Each month's answer is scored as a cross-sectional Spearman rank correlation
 against realised monthly returns. Spearman rather than Pearson because the
 model's stated percentages are invented and their scale carries no information.
 We report two demeanings. The first removes the month's mean from both sides,
-leaving the dollar-neutral bet. The second additionally removes each name's own
-average within a segment, leaving only month-specific deviation.
+leaving the dollar-neutral bet. The second also removes each name's own average
+within a segment, leaving only month-specific deviation.
 
 Inference on every gap is a moving-block bootstrap over months
 \citep{kunsch1989jackknife} with block length \BlockLength{} and \NBootstrap{}
@@ -299,13 +298,12 @@ and \LlamaICNPost{} post-cutoff months.
 Decomposing the answer into its level and its cross-section separates two things
 that behave differently. The level call is the sign of the average recalled
 return in a month. It is \LlamaLevelPre{} accurate before the cutoff and
-\LlamaLevelPost{} after it, a gap of \LlamaLevelGap. A quantity that does not
-decay across the cutoff is not a memory of the period. It is a prior about the
-direction of equity markets, and it happens to be a good one.
-
-The cross-section behaves in the opposite way, falling from \LlamaICPre{} to
-\LlamaICPost. Since a dollar-neutral book holds the cross-section and discards
-the level, neutrality removes the component that does not leak.
+\LlamaLevelPost{} after it, a gap of \LlamaLevelGap. Nothing that crosses the
+cutoff this nearly intact can be a memory of the period; what the level call
+encodes is a prior about the direction of equity markets, and a good one. The
+cross-section does the reverse, falling from \LlamaICPre{} to \LlamaICPost.
+Since a dollar-neutral book holds the cross-section and discards the level,
+neutrality removes the component that does not leak.
 
 This also explains why a pooled directional-accuracy score understates the
 effect. Pooling every (name, month) pair into one confusion matrix adds the level
@@ -401,11 +399,11 @@ marginal distributions are preserved.
 
 For the primary subject, in window, the true pairing gives \LlamaCFDateTruePre{}
 against a null of \LlamaCFDateNullPre{} with standard deviation
-\LlamaCFDateNullSDPre{} ($p = \LlamaCFDatePPre$). Out of window the true pairing
-gives \LlamaCFDateTruePost{} against \LlamaCFDateNullPost{}
-($p = \LlamaCFDatePPost$). Inside the training window the model's answer for a
-month is informative about that month and about no other. Outside it there is no
-date binding to break.
+\LlamaCFDateNullSDPre{} ($p = \LlamaCFDatePPre$), which says that inside the
+training window the model's answer for a month is informative about that month
+and about no other. Out of window the true pairing gives \LlamaCFDateTruePost{}
+against \LlamaCFDateNullPost{} ($p = \LlamaCFDatePPost$); there is no date
+binding left to break.
 
 The dispersion of the null is itself informative. It is
 \LlamaCFDateNullSDPre{} in window and \LlamaCFDateNullSDPost{} out. Mismatched
@@ -451,10 +449,10 @@ answer.
 
 \subsection{Refusal}
 
-Some models state the boundary outright. \OssModelId{} declines to answer for
-\OssRefusalPre{} of its in-window months, \OssRefusalBuffer{} of its buffer
-months and \OssRefusalPost{} of its out-of-window months. No statistics are
-required to read that.
+Some models state the boundary outright, and no statistic is needed to read it.
+\OssModelId{} declines to answer for \OssRefusalPre{} of its in-window months,
+\OssRefusalBuffer{} of its buffer months and \OssRefusalPost{} of its
+out-of-window months.
 
 \LlamaModelId{} refuses nothing. It answered every month of the grid with
 specific fabricated percentages, including months two years past its cutoff. The
@@ -462,10 +460,10 @@ two behaviours bound the practical problem from opposite sides. A model that
 refuses cannot be used to build a contaminated backtest, because there is nothing
 to backtest. The risk is concentrated in models that answer anyway.
 
-For a refusing model the template detector has nothing to work with, since the
-answered months all lie on one side of the boundary. Its changepoint is
-correspondingly insignificant at $p = \OssCPP$. The two detectors are
-complements.
+The two detectors are complements rather than substitutes. For a refusing model
+the template detector has nothing to work with, since the answered months all lie
+on one side of the boundary, and its changepoint is correspondingly insignificant
+at $p = \OssCPP$.
 
 \section{Framing}
 
