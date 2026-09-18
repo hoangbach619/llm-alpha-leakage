@@ -56,10 +56,18 @@ actionable line if no usable interpreter is found. See RESOLVED-2 in `NOTES.md`.
       ```
 - [x] **Author name and affiliation on the paper.** Imperial College Business
       School, London.
-- [x] **No length limit, so no padding and no cutting.** The paper is six pages
-      and stands as written.
+- [x] **No length limit, so no padding and no cutting.** The paper is seven
+      pages and stands as written. It grew from six when the protocol diagram
+      and the two data figures went in.
       ```bash
       pdfinfo paper/main.pdf | grep Pages
+      ```
+- [x] **No overfull or underfull lines, and no float collisions.** Checked in
+      the log, not by eye, and then confirmed by eye on every page.
+      ```bash
+      grep -c Overfull paper/main.log          # 0
+      grep -c 'Underfull .hbox' paper/main.log # 0
+      grep -c 'Font Warning' paper/main.log    # 0
       ```
 - [x] **Repository linked from the paper.** Title-page footnote and the
       reproducibility section. Single-blind review means there is no identity to
@@ -80,7 +88,10 @@ actionable line if no usable interpreter is found. See RESOLVED-2 in `NOTES.md`.
 
 - [x] **No hand-typed statistic in the paper.** Every number is a macro written
       by `scripts/make_tables.py` from `results/v2/`. A missing value renders as
-      a visible `??` marker rather than silently vanishing.
+      a visible `??` marker rather than silently vanishing. The figures are held
+      to the same rule: `scripts/make_figures.py` draws them from the committed
+      panel through the same library functions that produce the tables, so a
+      figure cannot disagree with the table beside it.
       ```bash
       grep -c 'newcommand' paper/generated/macros.tex   # 224
       pdftotext paper/main.pdf - | grep -c '??'         # expect 0

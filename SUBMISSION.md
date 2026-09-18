@@ -6,8 +6,8 @@ Non-archival.
 ## Venue requirements, confirmed from the workshop page
 
 **Length: no limit.** There is no page cap and no strict format requirement. The
-paper is six pages and stays that way. It is not padded to look longer and not
-cut to fit a limit that does not exist.
+paper is seven pages and stays that way. It is not padded to look longer and
+not cut to fit a limit that does not exist.
 
 **Format: ACM `sigconf` recommended, open format accepted. Submission is PDF.**
 The paper uses `\documentclass[sigconf,nonacm]{acmart}`.
@@ -43,7 +43,8 @@ make paper    # paper/main.pdf
 tlmgr install acmart ncctools cmap
 ```
 
-The paper compiles to six pages with no errors and no undefined references.
+The paper compiles to seven pages with no errors, no undefined references and
+no overfull or underfull lines.
 
 ## What the paper claims
 

@@ -225,6 +225,7 @@ scripts/
   analyse.py         regenerate every artefact offline
   update_readme.py   regenerate the results block above
   make_tables.py     regenerate the paper's macros and tables
+  make_figures.py    regenerate the paper's figures from the panels
 results/
   panels/            tidy per-subject panels and refusal sidecars
   v2/                machine-readable results, the source of every number here

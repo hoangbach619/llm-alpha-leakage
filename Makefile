@@ -48,6 +48,7 @@ reproduce:
 	$(UNSET_KEYS) $(PYTHON) scripts/analyse.py
 	$(PYTHON) scripts/update_readme.py
 	$(PYTHON) scripts/make_tables.py --out paper/generated
+	$(PYTHON) scripts/make_figures.py --out paper/generated
 	@git diff --exit-code -- README.md results/v2 paper/generated \
 		|| (echo ""; \
 		    echo "REPRODUCTION FAILED: regenerating changed committed files."; \

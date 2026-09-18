@@ -19,6 +19,11 @@
 %% substitution warnings.
 \setlength{\emergencystretch}{2em}
 
+%% The protocol diagram in Section 3 only. No pgfplots: every data figure is a
+%% vector PDF written by scripts/make_figures.py from the committed panel.
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, fit, backgrounds}
+
 \input{generated/macros}
 
 %% Load the typewriter font definition before any table uses it. acmart maps
@@ -242,6 +247,49 @@ a Sharpe ratio above two from a model that is reciting the answer.
 
 \section{Design}
 
+\begin{figure*}[t]
+  \centering
+  \footnotesize
+  \begin{tikzpicture}[
+      box/.style={draw, rounded corners=1pt, align=center, inner sep=3pt,
+                  minimum height=9mm, font=\footnotesize},
+      stage/.style={box, fill=black!4, text width=27mm},
+      test/.style={box, text width=38mm},
+      lab/.style={font=\scriptsize\itshape, inner sep=1.5pt, text=black!60},
+      flow/.style={-{Latex[length=1.6mm]}, thin},
+    ]
+    \node[stage] (grid) {Pre-registered grid\\\UniverseSize{} names,
+      \GridMonths{} months};
+    \node[stage, right=7mm of grid] (probe) {One prompt per month\\temperature
+      zero, no prices};
+    \node[stage, right=7mm of probe] (cache) {Response cache\\keyed by SHA-256};
+
+    \node[test, right=12mm of cache, yshift=11mm] (scored)
+      {\textbf{Scored against returns}\\cross-sectional IC, level call,\\
+       re-pairing test, backtest};
+    \node[test, right=12mm of cache, yshift=-11mm] (free)
+      {\textbf{Scored on the responses alone}\\template similarity
+       $\rightarrow$ changepoint,\\refusal rate};
+
+    \draw[flow] (grid) -- (probe);
+    \draw[flow] (probe) -- (cache);
+    \draw[flow] (cache.east) -- ++(6mm,0) |- (scored.west);
+    \draw[flow] (cache.east) -- ++(6mm,0) |- (free.west);
+
+    \node[lab, below=1.5mm of grid.south] {fixed before any subject ran};
+    \node[lab, below=1.5mm of probe.south] {recall, not forecast};
+    \node[lab, below=1.5mm of cache.south] {the unit of reproduction};
+    \node[lab, right=2mm of scored.east] {needs prices};
+    \node[lab, right=2mm of free.east] {needs no prices};
+  \end{tikzpicture}
+  \caption{The protocol. One shared grid and one cached set of responses feed
+  two families of test. The upper family is what a conventional evaluation
+  runs, and it needs realised returns. The lower family reads the responses
+  against one another, which is what lets the boundary be estimated rather than
+  assumed.}
+  \label{fig:protocol}
+\end{figure*}
+
 \subsection{A shared grid}
 
 Every subject is scored on one pre-registered monthly grid: \UniverseSize{}
@@ -291,6 +339,21 @@ afterwards produces a floor that reads as a point estimate. Values at the
 estimator's resolution are printed as inequalities throughout.
 
 \section{Cross-sectional leakage}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics{generated/fig_boundary}
+  \caption{The same months read two ways, for \LlamaModelId. Shading marks the
+  documented in-window months; the six buffer months either side of the cutoff
+  were never queried and appear as a break. The dashed rule is the vendor's
+  cutoff \LlamaCutoff{} and the dotted rule the boundary the changepoint search
+  locates at \LlamaCPEst{} from the lower panel alone. The upper panel needs
+  realised returns and the lower one does not, and both turn over a year before
+  the documented date. The lower series is the leave-one-out statistic of
+  Section~\ref{sec:labelfree}, each month against every other month, which is
+  not the within-segment measure in Table~\ref{tab:segments}.}
+  \label{fig:boundary}
+\end{figure*}
 
 Table~\ref{tab:leakage} reports the headline contrast.
 
@@ -510,6 +573,17 @@ the in-window Sharpe ratio is the thing we are arguing is spurious.
   \setlength{\tabcolsep}{3.5pt}
   \input{generated/table_backtest}
 \end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics{generated/fig_backtest}
+  \caption{Cumulative return of the dollar-neutral book, summed rather than
+  compounded because the book is rebalanced to constant gross exposure. Shading
+  and the break carry the same meaning as in Figure~\ref{fig:boundary}. The
+  slope inside the training window is the quantity this paper argues is
+  recall.}
+  \label{fig:backtest}
+\end{figure}
 
 A 24-month Sharpe ratio cannot be quoted without a null. A random signal on this
 cross-section produces a null Sharpe ratio with standard deviation
