@@ -33,7 +33,7 @@ from llm_leakage.config import SEED
 from llm_leakage.registry import load_registry
 from llm_leakage.stats.collapse import estimate_cutoff, template_similarity
 from llm_leakage.stats.crosssec import monthly_ic
-from llm_leakage.stats.portfolio import long_short_returns
+from llm_leakage.stats.portfolio import backtest, long_short_returns
 
 PRIMARY = "llama-3.3-70b-versatile"
 
@@ -228,14 +228,50 @@ def figure_backtest(panel: pd.DataFrame, out: Path) -> Path:
     order = sorted(rets.index)
     vals = np.asarray([rets[p] for p in order], dtype=float)
     labels = [windows.get(p, "buffer") for p in order]
-    fig, ax = plt.subplots(figsize=(COLUMN_WIDTH, 1.55))
+
+    # The two Sharpe ratios are annotated on the chart rather than left to the
+    # caption, and they come from the same backtest() the table calls, so the
+    # figure cannot print a number the table contradicts.
+    sharpe = {
+        w: backtest(
+            rets[[p for p, lab in zip(order, labels, strict=True) if lab == w]],
+            PRIMARY,
+            w,
+            "xs",
+        ).sharpe
+        for w in ("pre", "post")
+    }
+
+    fig, ax = plt.subplots(figsize=(COLUMN_WIDTH, 1.66))
     _shade_window(ax, pd.Series(order), pd.Series(labels))
     ax.axhline(0.0, color=MUTED, linewidth=0.5, zorder=1)
     xg, yg = _with_gaps(pd.Series(order), np.cumsum(vals))
     ax.plot(xg, yg, color=INK, zorder=2)
-    ax.set_ylabel("Cumulative\nreturn (%)")
+    ax.set_ylabel("Cumulative return (%)")
     _year_ticks(ax, pd.Series(order))
     ax.margins(x=0.01)
+
+    # Name each stretch on the chart, so it reads without the caption.
+    head = float(np.nanmax(yg))
+    ax.set_ylim(top=head * 1.42)
+    for window, text in (
+        ("pre", "in window"),
+        ("post", "out of window"),
+    ):
+        xs_w = [x for x, lab in zip(order, labels, strict=True) if lab == window]
+        if not xs_w:
+            continue
+        mid = float(xs_w[0].ordinal + xs_w[-1].ordinal) / 2.0
+        ax.annotate(
+            f"{text}\nSharpe {sharpe[window]:+.2f}",
+            xy=(mid, head * 1.06),
+            ha="center",
+            va="bottom",
+            fontsize=6.5,
+            color=RULE,
+            linespacing=1.15,
+        )
+
     fig.tight_layout(pad=0.2)
     fig.savefig(out, metadata=PDF_METADATA)
     plt.close(fig)
