@@ -30,7 +30,7 @@
 
 @misc{gao2025lookahead,
   author       = {Gao, Zhenyu and Jiang, Wenxi and Yan, Yutong},
-  title        = {A Test of Lookahead Bias in {LLM} Forecasts},
+  title        = {Detecting Lookahead Bias in {LLM} Forecasts},
   year         = {2025},
   eprint       = {2512.23847},
   archivePrefix = {arXiv},
@@ -46,7 +46,7 @@
   howpublished = {arXiv:2504.14765},
 }
 
-% Introduces the FinLeak-Bench benchmark.
+% Introduces the FinLake-Bench benchmark and the FactFin framework.
 @misc{li2025profitmirage,
   author       = {Li, Xiangyu and Zeng, Yawen and Xing, Xiaofen and Xu, Jin and Xu, Xiangmin},
   title        = {Profit Mirage: Revisiting Information Leakage in {LLM}-based Financial Agents},
@@ -69,10 +69,13 @@
   author       = {Sarkar, Suproteem K. and Vafa, Keyon},
   title        = {Lookahead Bias in Pretrained Language Models},
   year         = {2024},
-  howpublished = {SSRN working paper 4754678},
+  howpublished = {SSRN working paper 4754678; presented at ICML 2025},
   doi          = {10.2139/ssrn.4754678},
 }
 
+% Article 39 of the issue. ACM-Reference-Format wants articleno together with
+% numpages, and the page count could not be verified, so neither field is set
+% and the "page numbers missing" warning stands rather than being invented away.
 @article{phipson2010permutation,
   author  = {Phipson, Belinda and Smyth, Gordon K.},
   title   = {Permutation {P}-values Should Never Be Zero: Calculating Exact
@@ -134,17 +137,21 @@
                Roberts, Adam and Brown, Tom and Song, Dawn and Erlingsson, Ulfar
                and Oprea, Alina and Raffel, Colin},
   title     = {Extracting Training Data from Large Language Models},
-  booktitle = {30th USENIX Security Symposium},
+  booktitle = {30th USENIX Security Symposium (USENIX Security 21)},
   year      = {2021},
   pages     = {2633--2650},
+  publisher = {USENIX Association},
+  address   = {Berkeley, CA, USA},
 }
 
 @inproceedings{shi2024detecting,
   author    = {Shi, Weijia and Ajith, Anirudh and Xia, Mengzhou and Huang, Yangsibo
                and Liu, Daogao and Blevins, Terra and Chen, Danqi and Zettlemoyer, Luke},
   title     = {Detecting Pretraining Data from Large Language Models},
-  booktitle = {International Conference on Learning Representations (ICLR)},
+  booktitle = {The Twelfth International Conference on Learning Representations
+               (ICLR)},
   year      = {2024},
+  address   = {Vienna, Austria},
 }
 
 @article{bailey2014deflated,
@@ -157,4 +164,24 @@
   number  = {5},
   pages   = {94--107},
   doi     = {10.3905/jpm.2014.40.5.094},
+}
+
+@misc{eliseev2026fakedate,
+  author       = {Eliseev, Alexander and Seleznev, Sergei},
+  title        = {Fake Date Tests: Can We Trust In-sample Accuracy of {LLMs} in
+                  Macroeconomic Forecasting?},
+  year         = {2026},
+  eprint       = {2601.07992},
+  archivePrefix = {arXiv},
+  howpublished = {arXiv:2601.07992},
+}
+
+@misc{benhenda2026lookaheadbench,
+  author       = {Benhenda, Mostapha},
+  title        = {Look-Ahead-Bench: a Standardized Benchmark of Look-ahead Bias
+                  in Point-in-Time {LLMs} for Finance},
+  year         = {2026},
+  eprint       = {2601.13770},
+  archivePrefix = {arXiv},
+  howpublished = {arXiv:2601.13770},
 }

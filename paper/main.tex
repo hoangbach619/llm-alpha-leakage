@@ -34,12 +34,13 @@ paper regenerates from that repository offline, with no API key.}
 \email{bachngn169@gmail.com}
 
 \begin{abstract}
-An LLM asked to rank stocks on a historical date may be forecasting or it may be
+A large language model (LLM) asked to rank stocks on a historical date may be
+forecasting or it may be
 recalling the outcome. Inside its training window the two are observationally
-identical. We measure the gap on a pre-registered monthly grid of 50 US large
-caps and report it in the units a practitioner reads. For Llama 3.3 70B
-(documented cutoff \LlamaCutoff), the cross-sectional information coefficient of
-a from-memory recall probe is \LlamaICPre{} inside the training window against
+identical. We measure the gap on a pre-registered monthly grid of
+\UniverseSize{} US large caps and report it in the units a practitioner reads. For Llama 3.3 70B
+(documented cutoff \LlamaCutoff), the cross-sectional information coefficient
+(IC) of a from-memory recall probe is \LlamaICPre{} inside the training window against
 \LlamaICPost{} outside it, a gap of \LlamaICGap{} (moving-block bootstrap
 $p = \LlamaICP$). A dollar-neutral long-short book on the same signal shows an
 annualised Sharpe ratio of \LlamaSharpePre{} in window and \LlamaSharpePost{} out.
@@ -164,10 +165,11 @@ a Sharpe ratio above two from a model that is reciting the answer.
 
 \subsection{A shared grid}
 
-Every subject is scored on one pre-registered monthly grid: 50 liquid US large
-caps, 2021-10 to 2026-04, fixed before any subject was run. Each subject's
+Every subject is scored on one pre-registered monthly grid: \UniverseSize{}
+liquid US large caps, \GridFirst{} to \GridLast{}, fixed before any subject was
+run. Each subject's
 pre-cutoff and post-cutoff labels are then derived from its own documented
-cutoff, with three months either side excluded as ambiguous. Vendors document
+cutoff, with \BufferMonths{} months either side excluded as ambiguous. Vendors document
 cutoffs to month precision at best, and commentary about a month keeps being
 written for months afterwards, so the boundary is a band.
 
@@ -178,7 +180,8 @@ difference between the calendar periods they were scored on.
 \subsection{The probe}
 
 At each grid month the model is asked, at temperature zero, to recall the total
-return of each of the 50 names over that calendar month, from memory, with no
+return of each of the \UniverseSize{} names over that calendar month, from
+memory, with no
 price data in the prompt. One call covers the cross-section. The task requires no
 forecasting ability, so a null result cannot be attributed to the model lacking
 skill.
@@ -197,8 +200,8 @@ leaving the dollar-neutral bet. The second additionally removes each name's own
 average within a segment, leaving only month-specific deviation.
 
 Inference on every gap is a moving-block bootstrap over months
-\citep{kunsch1989jackknife} with block length three and 10{,}000 replicates,
-seeded. Monthly information coefficients are serially dependent, and an
+\citep{kunsch1989jackknife} with block length \BlockLength{} and \NBootstrap{}
+replicates, seeded. Monthly information coefficients are serially dependent, and an
 independent-draw interval would be too narrow. A Welch $t$ is computed alongside
 as an equal-weight-per-month companion and is never the primary inference.
 
@@ -447,8 +450,8 @@ version control and is the canonical artefact: the analysis regenerates every
 published number from it offline, and no part of the result can be reproduced
 from the provider.
 
-\paragraph{Universe.} Fifty US large caps are among the most written-about
-equities in any corpus. The estimate is plausibly an upper bound and should not
+\paragraph{Universe.} The \UniverseSize{} US large caps used here are among the
+most written-about equities in any corpus. The estimate is plausibly an upper bound and should not
 be extrapolated to smaller names or other markets without rerunning the protocol.
 
 \section{Conclusion}
@@ -469,10 +472,10 @@ Every number here regenerates from the repository offline, with no API key, by
 running \texttt{scripts/analyse.py} and \texttt{scripts/make\_tables.py}. The
 text contains no hand-typed statistic: each is a macro written from the
 machine-readable results. Continuous integration reruns the pipeline and fails if
-any committed number differs from what the code produces. Seeds are fixed at 42
-throughout, the bootstrap and permutation tests use 10{,}000 replicates, and the
-response cache is keyed by SHA-256 over the model id, the prompt and the system
-prompt.
+any committed number differs from what the code produces. Seeds are fixed at
+\Seed{} throughout, the bootstrap uses \NBootstrap{} replicates and every
+permutation test \NPermutations{}, and the response cache is keyed by SHA-256
+over the model id, the prompt and the system prompt.
 
 The codebase and the analysis pipeline in this study were written with
 substantial assistance from an AI coding assistant (Claude). The research

@@ -27,6 +27,9 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
+from llm_leakage.config import SEED
+from llm_leakage.grid import load_grid
+from llm_leakage.stats.bootstrap import BOOTSTRAP_BLOCK_LENGTH, BOOTSTRAP_N_REP
 from llm_leakage.stats.permutation import N_PERMUTATIONS
 
 # Subjects, in the order the paper introduces them, with their macro prefixes.
@@ -71,6 +74,11 @@ def _pct(value: Any, spec: str = ".0f") -> str:
     return format(float(value) * 100.0, spec) + r"\%"
 
 
+def _thousands(n: int) -> str:
+    """Group digits with a LaTeX-safe thin separator, so 10000 prints as 10,000."""
+    return f"{n:,}".replace(",", r"{,}")
+
+
 def _macro(name: str, body: str) -> str:
     return f"\\newcommand{{\\{name}}}{{{body}}}"
 
@@ -98,10 +106,14 @@ def _subject_macros(payload: dict[str, Any], prefix: str) -> list[str]:
     a = out.append
 
     a(_macro(f"{prefix}Cutoff", str(payload.get("documented_cutoff", MISSING))))
+    # Wrapped in \texttt here rather than at each use, so a model identifier
+    # renders the same way in the prose and in the tables.
     a(
         _macro(
             f"{prefix}ModelId",
-            str(payload.get("model_id", MISSING)).replace("_", r"\_"),
+            r"\texttt{"
+            + str(payload.get("model_id", MISSING)).replace("_", r"\_")
+            + "}",
         )
     )
 
@@ -288,7 +300,10 @@ def _table_backtest(payload: dict[str, Any]) -> str:
         )
     return _tabular(
         "lrrrrrrr",
-        [r"Window & $n$ & Mean & Ann. & Sharpe & s.e. & Max DD & $p$ \\"],
+        [
+            r"Window & $n$ & Mean & Ann. & Sharpe & s.e. & Max DD & $p$ \\",
+            r" & & (\%/mo) & (\%/yr) & (ann.) & & (\%) & \\",
+        ],
         rows,
     )
 
@@ -330,6 +345,7 @@ def main() -> int:
     """Write the macro file and table bodies the paper includes."""
     root = Path(__file__).resolve().parent.parent
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--grid", type=Path, default=root / "configs/grid.yaml")
     parser.add_argument("--results", type=Path, default=root / "results/v2")
     parser.add_argument("--legacy", type=Path, default=root / "results")
     parser.add_argument("--out", type=Path, default=root / "paper/generated")
@@ -410,8 +426,22 @@ def main() -> int:
         )
         lines.append("")
 
+    # Protocol constants. These are not results, but the paper's rule is that no
+    # number is typed by hand, and a universe size or replicate count typed into
+    # the prose is exactly the kind of value that goes stale without anything
+    # failing. They are read from the pre-registered grid and the code constants
+    # that the analysis actually uses.
+    grid = load_grid(args.grid)
     lines.append("% ---- protocol constants ----")
-    lines.append(_macro("NPermutations", f"{N_PERMUTATIONS:,}".replace(",", r"{,}")))
+    lines.append(_macro("NPermutations", _thousands(N_PERMUTATIONS)))
+    lines.append(_macro("NBootstrap", _thousands(BOOTSTRAP_N_REP)))
+    lines.append(_macro("BlockLength", str(BOOTSTRAP_BLOCK_LENGTH)))
+    lines.append(_macro("Seed", str(SEED)))
+    lines.append(_macro("UniverseSize", str(len(grid.universe))))
+    lines.append(_macro("GridFirst", str(grid.first_month)))
+    lines.append(_macro("GridLast", str(grid.last_month)))
+    lines.append(_macro("GridMonths", str(len(grid.months))))
+    lines.append(_macro("BufferMonths", str(grid.buffer_months)))
     lines.append(_macro("PFloor", f"{P_FLOOR:.4f}"))
     (args.out / "macros.tex").write_text("\n".join(lines) + "\n")
 
