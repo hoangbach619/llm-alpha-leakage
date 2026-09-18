@@ -11,8 +11,38 @@ had missed.
 Audit of `paper/main.tex` and the bibliography. Items are graded CLAIM (touches a
 claim, needed your decision), MECHANICAL and VERIFIED.
 
-Baseline: `make verify` passes, the paper compiles to five pages with zero
-errors and no undefined references, and every macro used resolves.
+Baseline: `make verify` passes, the paper compiles with zero errors and no
+undefined references, and every macro used resolves. The paper was five pages at
+the start of this pass and is six at the end, the growth being the mandated
+related-work corrections and the boundary reconciliation.
+
+---
+
+### OPEN-1. For your decision: the introduction's phrasing of the template statistic
+
+Not fixed. Raising it rather than changing it, because it touches how a claim
+reads.
+
+The introduction says:
+
+> Asked about a month it has coverage for, the model produces a different
+> ranking each time; asked about a month it does not, it repeats a standing
+> template.
+
+"each time" can be read as repeated queries of the *same* month. The protocol
+runs one call per month at temperature zero, so there is no repeat-query
+variation anywhere in the design. What the template statistic actually measures
+is the leave-one-out mean pairwise rank correlation of a month's ordering against
+*every other month's* ordering, which is variation across months.
+
+The body is unambiguous and Section 6.1 states the leave-one-out construction
+explicitly. Only the introduction's compressed version can be misread, and a
+referee who misreads it would believe the paper has sampling evidence it does not
+have.
+
+A minimal fix that changes no claim would be "produces a different ranking from
+month to month" in place of "produces a different ranking each time". Your call.
+Recorded in `REFEREE.md` under open weaknesses either way.
 
 ---
 

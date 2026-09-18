@@ -122,38 +122,50 @@ the number in every claim. No sentence gets touched for being plain.
 
 ## Order of work
 
-1. Mechanical fixes from tasks 1 to 3, which touch no claim. `make verify` after
-   each.
-2. Citation corrections, once you decide on C1 to C4.
-3. De-AI pass over the remaining sections.
-4. `REFEREE.md`, `CHECKLIST.md`, final PDF.
+1. ~~Mechanical fixes from tasks 1 to 3, which touch no claim.~~ Done, `203da6f`.
+2. ~~Citation corrections, once you decide on C1 to C4.~~ Done, `e8384dc`, plus
+   the wider sweep. Two bibliography errors the first audit missed were caught by
+   verifying entries against the published record rather than checking that they
+   parse.
+3. ~~CCS concepts, on your approval.~~ Done, `f2a5318`. Three concepts, weights
+   500/500/300. The CCSXML metadata block is left out because its concept ids
+   would have to be typed from memory; ACM's own tool generates it at
+   camera-ready if the form asks for it.
+4. ~~Boundary passage from noted contrast to active reconciliation.~~ Done,
+   `418003e`. Added as a priority item after the plan was written.
+5. ~~De-AI pass over the remaining sections.~~ Done, `fad570f`. The mechanical
+   scan was already clean; what was left was paragraph rhythm.
+6. ~~`REFEREE.md`, `CHECKLIST.md`, final PDF.~~ Done.
 
-## Commit sequence
+## Commit sequence, as executed
 
-1. `docs: copy-edit audit plan and findings` (this file and NOTES.md)
-2. `fix: emit protocol constants as macros and remove hand-typed values`
-3. `docs: camera-ready front matter, table units and decimal alignment`
-4. `docs: correct the related-work characterisations` (blocked on C1 to C4)
-5. `docs: de-AI pass over the remaining sections`
-6. `docs: referee read and submission checklist`
+1. `2c6a908` docs: copy-edit audit findings and plan, before any change
+2. `203da6f` fix: route protocol constants through macros, unify rendering,
+   clean the bibliography
+3. `e8384dc` docs: correct the related-work characterisations and reframe the
+   novelty claim
+4. `10ec531` docs: record citation-sweep corrections and pass progress
+5. `f2a5318` paper: add the approved CCS concepts
+6. `418003e` paper: reconcile the early boundary with exact-value recall
+7. `fad570f` paper: vary paragraph shape in the sections not yet reread
+8. `docs: referee preparation and camera-ready checklist`
 
-## What I need from you
+## Status at close of pass
 
-1. **C1, the Didisheim characterisation.** Approve a rewrite of that paragraph.
-   The correct description makes their probe closer to ours, so the novelty claim
-   narrows to cross-sectional scoring, portfolio translation, the behavioural
-   boundary and the label-free detectors. That is a smaller claim than the paper
-   currently makes, and it is the accurate one.
-2. **C2 and C3**, the Glasserman and Lopez-Lira sentences. Same kind of fix,
-   lower stakes.
-3. **C4.** Cite Sarkar and Vafa, or drop the uncited entry? And do you want a
-   wider prior-art sweep, given several 2025 to 2026 look-ahead-bias benchmark
-   papers surfaced during the citation check?
-4. **CCS concepts.** I will propose exact strings for your approval rather than
-   pick them unilaterally.
+`make verify` exit 0. Paper compiles at six pages, zero errors, no undefined
+references, no `??` markers. 224 macros, no hand-typed statistic. Prose scan
+clean on every category. Paragraph length across the body runs 10 to 162 words
+against 30 to 67 at the start of the pass.
 
-Items 1 to 3 are on the critical path for the related-work section. Everything
-else can start now.
+Every decision that was outstanding when this plan was written has been made.
+One new item is open and is in [NOTES.md](NOTES.md) as OPEN-1: the
+introduction's phrasing of the template statistic can be read as claiming
+repeat-query evidence the design does not have. Flagged rather than fixed,
+because it touches how a claim reads.
+
+The blocker is unchanged and is not the assistant's to clear. `preprint` has 25
+commits that have never been pushed, and the repository link in the paper
+resolves to a default branch carrying the superseded v1 design.
 
 ---
 

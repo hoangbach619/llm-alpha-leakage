@@ -6,7 +6,7 @@ Non-archival.
 ## Venue requirements, confirmed from the workshop page
 
 **Length: no limit.** There is no page cap and no strict format requirement. The
-paper is five pages and stays that way. It is not padded to look longer and not
+paper is six pages and stays that way. It is not padded to look longer and not
 cut to fit a limit that does not exist.
 
 **Format: ACM `sigconf` recommended, open format accepted. Submission is PDF.**
@@ -43,7 +43,7 @@ make paper    # paper/main.pdf
 tlmgr install acmart ncctools cmap
 ```
 
-The paper compiles to five pages with no errors and no undefined references.
+The paper compiles to six pages with no errors and no undefined references.
 
 ## What the paper claims
 
@@ -75,24 +75,16 @@ about language models is made, and no trading strategy is proposed.
 
 ## Pre-submission checklist
 
-- [x] Every number generated from artefacts; no hand-typed statistic in the text
-- [x] `make verify` passes, including the offline reproduction check
-- [x] Paper compiles with zero errors and no undefined references or citations
-- [x] AI-use disclosure present, in the reproducibility section
-- [x] Limitations state the unidentified design, the power limits, the single
-      primary subject and the cache provenance
-- [x] No API keys in the working tree or in any commit reachable from any ref
-- [x] Licence file present and consistent with `pyproject.toml`
-- [x] No length limit; five pages stands as written
-- [x] Single-blind, non-anonymous: author and affiliation on the paper, no
-      `anonymous` class option
-- [x] Repository linked from the paper
-- [ ] **Push `preprint` to `origin`.** The link in the paper resolves to a
-      repository whose default branch is still `master`, which carries the v1
-      design. Until the v2 work is pushed and made the visible default, the
-      footnote points a reviewer at the superseded project.
-- [ ] Author list final before submitting (locks at submission)
-- [ ] Reviewer commitment acknowledged in the submission form
+The checklist lives in `CHECKLIST.md`, with a verification command beside every
+mechanical item. It is kept there rather than here so there is one copy to drift
+out of date instead of two.
+
+The one blocking item: **`preprint` has not been pushed.** The repository link in
+the paper resolves to a default branch still carrying the v1 design, so a
+reviewer following it lands on the superseded project. Pushing is the author's
+call.
+
+`REFEREE.md` holds the adversarial preparation, led by the boundary question.
 
 ## Repository state at submission
 
