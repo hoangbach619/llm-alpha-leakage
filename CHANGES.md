@@ -187,6 +187,7 @@ and the answer.
 **`LICENSE` and `CITATION.cff` added.** MIT was declared in `pyproject.toml` with
 no licence file.
 
+**AI-use disclosure added** to the paper, the methodology and the README.
 
 **Prose standard applied throughout.** Every em-dash and en-dash removed from the
 paper, README, methodology, SUBMISSION and this file.

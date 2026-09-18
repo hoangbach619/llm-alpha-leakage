@@ -82,8 +82,9 @@ Done as an audit; the findings are in NOTES.md. What remains is fixing.
   generated tabulars (M7). This changes `scripts/make_tables.py` output, so
   `make verify` re-runs and the committed tables update; no value changes.
 - One rendering convention for model identifiers, `\texttt` everywhere (M8).
-- Confirm the page-1 repository footnote, front matter and abstract are present
-  and correctly placed. All three already are; this is a check, not a change.
+- Confirm the page-1 repository footnote, front matter, abstract and AI-use
+  disclosure are present and correctly placed. All four already are; this is a
+  check, not a change.
 
 ## Task 4: de-AI line pass over the whole paper
 
@@ -327,9 +328,10 @@ Section plan:
     canonical record because Groq retired `llama-3.3-70b-versatile` mid-project,
     and six buffer months are permanently unobtainable. One reported subject.
 11. **Conclusion.**
-12. **Reproducibility.** How every number regenerates from the repository
-    offline, the seeds and replicate counts, and how the response cache is keyed.
-    Placed at the end, after the conclusion.
+12. **AI-use disclosure.** A plain statement that the codebase and analysis were
+    built with AI coding assistance, with the division of labour described. I will
+    place this in the methods, with a pointer from the acknowledgements, since a
+    referee is more likely to want it next to the protocol than at the end.
 
 Results ordered by what carries significance: counterfactual-date p = 0.004,
 Sharpe null p = 0.004, full-window IC gap p = 0.017, changepoint p = 0.010 or its

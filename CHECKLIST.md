@@ -120,6 +120,8 @@ actionable line if no usable interpreter is found. See RESOLVED-2 in `NOTES.md`.
       retired by its provider, so the cache is the canonical artefact and the
       only record of the registered result.
 - [x] **Licence present** and consistent with `pyproject.toml`.
+- [x] **AI-use disclosure present**, in the reproducibility section, naming what
+      the assistant did and what remained the author's.
 
 ## Content
 

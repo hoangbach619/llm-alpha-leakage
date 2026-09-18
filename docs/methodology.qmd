@@ -590,6 +590,18 @@ That justification held only while every subject was still served. With
 the registered result, and a gitignored cache would have made the headline
 finding unreproducible by anyone, including its author.
 
+## AI-use disclosure {#sec-ai}
+
+The codebase and the analysis pipeline were written with substantial assistance
+from an AI coding assistant (Claude). The research question, the experimental
+design, the choice of statistics and the interpretation of results are the
+author's. The assistant wrote and refactored code, proposed diagnostics, and
+found several defects in an earlier version of this analysis, among them the
+permutation p-value reported at its resolution floor (@sec-estimator) and the
+window-level demeaning that misclassified the late pre-cutoff segment
+(@sec-segment). Every statistical claim here was verified against regenerated
+artefacts.
+
 ## Relationship to v1 {#sec-relationship}
 
 v1, its code, paper and results alike, is preserved at git tag `v1-pooled-sign`. Its

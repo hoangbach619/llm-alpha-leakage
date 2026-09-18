@@ -242,3 +242,9 @@ See [`CITATION.cff`](CITATION.cff).
 
 MIT. See [`LICENSE`](LICENSE).
 
+## AI-use disclosure
+
+The codebase and analysis pipeline were written with substantial assistance from
+an AI coding assistant. The research question, design, choice of statistics and
+interpretation are the author's. Details are in the paper's reproducibility
+section.
