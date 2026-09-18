@@ -394,12 +394,3 @@ information coefficient into an artefact and confirming that it fails and prints
 the offending diff. It has already caught one real defect: artefacts generated at
 a permutation count other than the documented default.
 
-**Objection.** *You used an AI assistant to build this.*
-
-**Response.** Disclosed in the paper, the methodology and the README. It wrote and
-refactored code and proposed diagnostics; the question, design, choice of
-statistics and interpretation are the author's. It also found several defects in
-an earlier version of the analysis, including the clamped p-value and the
-demeaning choice that misclassified a segment, both of which are recorded in
-`CHANGES.md`. Every statistical claim was verified against regenerated artefacts,
-which is the same standard any coauthor's work would face.
