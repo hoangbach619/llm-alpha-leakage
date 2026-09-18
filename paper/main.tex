@@ -103,7 +103,7 @@ a measured backtest result would survive if the model had never seen the
 evaluation period, and whether that can be established without trusting the
 vendor's cutoff date.
 
-Our protocol scores a from-memory recall probe cross-sectionally, month by month,
+The protocol here scores a from-memory recall probe cross-sectionally, month by month,
 on a pre-registered grid, and splits the months by each subject's documented
 training cutoff. The leakage is large in strategy units. For the primary subject
 the cross-sectional IC is \LlamaICPre{} in window against \LlamaICPost{} out, and
@@ -133,18 +133,18 @@ behaves homogeneously, and the choice of stretch decides the answer
 Contamination also turns out to be detectable with no realised returns at all.
 Asked about a month it has coverage for, the model produces a different ranking
 from month to month; asked about a month it does not, it repeats a standing
-template.
-Measuring that repetition needs no prices, so the statistic can be swept across
-the calendar to locate a boundary rather than assume one. That is what makes a
-vendor's stated cutoff checkable rather than trusted.
+template. Measuring that repetition needs no prices, so the statistic can be
+swept across the calendar to locate a boundary rather than assume one. That is
+what makes a vendor's stated cutoff checkable rather than trusted.
 
-\paragraph{Scope.} The full pre-cutoff and post-cutoff contrast rests on one
-subject. A second subject, \OssModelId, refuses to answer for \OssRefusalPost{}
-of its post-cutoff months, which removes its out-of-window observations and
-supplies a third detector in their place. The staggered-cutoff design we
-registered is not identified with the subjects available
-(Section~\ref{sec:limitations}). We report a protocol and its demonstration, not
-a general characterisation of language models.
+A word on how far any of this reaches. The full pre-cutoff and post-cutoff
+contrast rests on a single subject. A second subject, \OssModelId, refuses to
+answer for \OssRefusalPost{} of its post-cutoff months, which costs it every
+out-of-window observation and supplies a third detector in their place. The
+staggered-cutoff design registered for this study turns out not to be identified
+on the subjects available, and Section~\ref{sec:limitations} says why rather
+than working around it. What follows is a protocol and one demonstration of it,
+not a characterisation of language models in general.
 
 \section{Related work}
 
@@ -156,7 +156,7 @@ insignificant for small models at high frequencies.
 
 Their probe is, in substance, ours. We replicate the retrieval-based
 memorisation probe and do not claim it. What is new here is what is done with
-the responses. The probe is scored \emph{cross-sectionally}, as a monthly ranking
+the responses. The probe is scored across the cross-section, as a monthly ranking
 of \UniverseSize{} names rather than one firm at a time, which is what exposes
 the level call and the cross-section as separate quantities
 (Section~\ref{sec:where}). That ranking is translated into a dollar-neutral book
@@ -165,7 +165,7 @@ pre-cutoff window is split at a boundary estimated from the model's own behaviou
 rather than taken from the vendor. And two of our detectors need no realised
 outcomes at all, which no retrieval-based probe scored against returns can offer.
 
-Our regime is also the one where they report the bias is worst. Monthly data is
+This regime is also the one where they report the bias is worst. Monthly data is
 low frequency, and a 70B-parameter model is a large model, which is consistent
 with the size of the in-window effect reported below and is a reason to read it
 as an upper bound rather than a typical case.
@@ -179,7 +179,7 @@ consistent with both skill and memorisation, so counterfactual forecasting
 ability is non-identified. They demonstrate exact recall of economic and
 financial values before the cutoff, none after it, and report that instructions
 to respect historical boundaries fail and that masking fails because models
-reconstruct entities and dates from minimal context. Our design takes their
+reconstruct entities and dates from minimal context. The design here takes their
 non-identification result as its premise.
 
 \citet{sarkar2024lookahead} develop direct tests for look-ahead bias that turn on
@@ -191,8 +191,9 @@ in Section~\ref{sec:labelfree} do not.
 Entity masking deserves a note, because it is the obvious ablation and it is
 weaker than it looks. \citet{glasserman2024lookahead} separate look-ahead bias
 from a distraction effect, in which knowledge of the named firms interferes with
-reading a text's sentiment, and find that anonymised headlines \emph{outperform},
-which they read as the distraction effect dominating look-ahead bias.
+reading a text's sentiment, and find that anonymised headlines do better rather
+than worse, which they read as the distraction effect dominating look-ahead
+bias.
 \citet{lopezlira2025memorization} independently report that masking fails. Two
 results in opposite corners of the literature therefore say the same thing: a
 change in performance under masking is not by itself evidence about look-ahead
@@ -200,7 +201,7 @@ bias. This repository implements the masking ablation and does not run it as
 evidence, and the counterfactual-date test of Section~\ref{sec:cfdate} is the
 substitute, since it leaves entity knowledge untouched and breaks only the date.
 
-Four recent efforts sit closest to our instruments.
+Four recent efforts sit closest to the instruments used here.
 \citet{gao2025lookahead} estimate a Lookahead Propensity from a date-only recall
 query per firm-date and show it collapses to zero just after the cutoff, then use
 it as a regressor to detect contamination in a forecast-accuracy regression;
@@ -225,7 +226,7 @@ That is a different application and a different probe from ours, and the contras
 is worth stating: bias measured through a forecasting pipeline can be small while
 bias measured through direct retrieval is large.
 
-Our closest methodological neighbours sit outside finance. Membership-inference
+The closest methodological neighbours sit outside finance. Membership-inference
 and extraction work asks whether a specific example was in the training set
 \citep{carlini2021extracting, shi2024detecting}. The template-collapse statistic
 in Section~\ref{sec:labelfree} is related in spirit and differs in what it needs:
@@ -246,7 +247,7 @@ a Sharpe ratio above two from a model that is reciting the answer.
   \footnotesize
   \begin{tikzpicture}[
       box/.style={draw, rounded corners=1pt, align=center, inner sep=3pt,
-                  minimum height=9mm, font=\footnotesize},
+                  minimum height=8mm, font=\footnotesize},
       stage/.style={box, fill=black!4, text width=27mm},
       test/.style={box, text width=38mm},
       lab/.style={font=\scriptsize\itshape, inner sep=1.5pt, text=black!60},
@@ -258,10 +259,10 @@ a Sharpe ratio above two from a model that is reciting the answer.
       zero, no prices};
     \node[stage, right=7mm of probe] (cache) {Response cache\\keyed by SHA-256};
 
-    \node[test, right=12mm of cache, yshift=11mm] (scored)
+    \node[test, right=12mm of cache, yshift=9.5mm] (scored)
       {\textbf{Scored against returns}\\cross-sectional IC, level call,\\
        re-pairing test, backtest};
-    \node[test, right=12mm of cache, yshift=-11mm] (free)
+    \node[test, right=12mm of cache, yshift=-9.5mm] (free)
       {\textbf{Scored on the responses alone}\\template similarity
        $\rightarrow$ changepoint,\\refusal rate};
 
@@ -277,10 +278,9 @@ a Sharpe ratio above two from a model that is reciting the answer.
     \node[lab, right=2mm of free.east] {needs no prices};
   \end{tikzpicture}
   \caption{The protocol. One shared grid and one cached set of responses feed
-  two families of test. The upper family is what a conventional evaluation
-  runs, and it needs realised returns. The lower family reads the responses
-  against one another, which is what lets the boundary be estimated rather than
-  assumed.}
+  two families of test. The upper family is what a conventional evaluation runs
+  and it needs realised returns; the lower reads the responses against one
+  another, which is what lets the boundary be estimated rather than assumed.}
   \label{fig:protocol}
 \end{figure*}
 
@@ -315,7 +315,7 @@ this paper regenerates from it offline with no API key.
 Each month's answer is scored as a cross-sectional Spearman rank correlation
 against realised monthly returns. Spearman rather than Pearson because the
 model's stated percentages are invented and their scale carries no information.
-We report two demeanings. The first removes the month's mean from both sides,
+Two demeanings are used. The first removes the month's mean from both sides,
 leaving the dollar-neutral bet. The second also removes each name's own average
 within a segment, leaving only month-specific deviation.
 
@@ -338,14 +338,12 @@ estimator's resolution are printed as inequalities throughout.
   \centering
   \includegraphics{generated/fig_boundary}
   \caption{The same months read two ways, for \LlamaModelId. Shading marks the
-  documented in-window months; the six buffer months either side of the cutoff
-  were never queried and appear as a break. The dashed rule is the vendor's
-  cutoff \LlamaCutoff{} and the dotted rule the boundary the changepoint search
-  locates at \LlamaCPEst{} from the lower panel alone. The upper panel needs
-  realised returns and the lower one does not, and both turn over a year before
-  the documented date. The lower series is the leave-one-out statistic of
-  Section~\ref{sec:labelfree}, each month against every other month, which is
-  not the within-segment measure in Table~\ref{tab:segments}.}
+  in-window months, and the six buffer months, never queried, appear as a break.
+  The dashed rule is the vendor's cutoff, the dotted rule the boundary located
+  from the lower panel alone. The upper panel needs realised returns and the
+  lower one does not, and both turn a year before the documented date. The lower
+  series is the leave-one-out statistic of Section~\ref{sec:labelfree}, not the
+  within-segment measure in Table~\ref{tab:segments}.}
   \label{fig:boundary}
 \end{figure*}
 
@@ -444,8 +442,8 @@ of it happening. That thin tail is enough for the threshold statistic and not fo
 the density one, which fixes the order of the two boundaries rather than leaving
 it free: the ranking signal has to fail first.
 
-Our own label-free series is consistent with this and was measured without
-returns. Month-to-month repetition in the later stretch is \LlamaSegLateRep,
+The label-free series here is consistent with this, and it was measured
+without returns. Month-to-month repetition in the later stretch is \LlamaSegLateRep,
 against \LlamaSegDeepRep{} in the deep stretch and \LlamaTemplatePost{} after the
 cutoff. Through 2023 the model is already answering close to the way it answers
 about months it has no coverage of at all, a year before the vendor's boundary.
@@ -485,23 +483,28 @@ repeated template.
 \section{A detector that needs no labels}
 \label{sec:labelfree}
 
-Every test above requires realised returns. That restricts it to periods with
-data and makes it unusable where outcomes cannot be seen. Two statistics detect
-contamination from the responses alone.
+Every test so far needs realised returns, which confines it to periods where
+the outcome is already known. That is a real restriction, because the question a
+practitioner actually has is about periods they cannot score: whether a vendor's
+stated cutoff can be believed, and whether a model is reciting rather than
+reasoning on months whose outcomes do not exist yet. Two statistics answer from
+the responses alone.
 
 \subsection{Template collapse}
 
-For each month, take the rank correlation of the model's ordering against every
-other month's ordering and average. Leave-one-out against all other months rather
-than against the previous month is deliberate: adjacent months are genuinely
+The first measures how much the model repeats itself. For each month, take the
+rank correlation of that month's ordering against every other month's ordering
+and average them. Leaving one out against all other months, rather than against
+the previous month, is deliberate: adjacent months are genuinely
 correlated in the market, so a model that recalls two consecutive months
 correctly shows high lag-one autocorrelation for a legitimate reason. Averaging
 over distant months removes that confound.
 
 For the primary subject the statistic is \LlamaTemplatePre{} in window and
-\LlamaTemplatePost{} out (Table~\ref{tab:detectors}). The within-month dispersion
-of recalled returns falls from \LlamaDispPre{} to \LlamaDispPost{} over the same
-boundary.
+\LlamaTemplatePost{} out (Table~\ref{tab:detectors}). The within-month
+dispersion of recalled returns falls from \LlamaDispPre{} to \LlamaDispPost{}
+across the same boundary, so the answers are not only more alike from month to
+month, they are flatter inside a month as well.
 
 Because the series needs no labels it can be swept across the calendar. A
 binary-segmentation changepoint search, signed so that only a rise in repetition
@@ -539,15 +542,18 @@ at $p = \OssCPP$.
 
 \section{Framing}
 
-The leakage is a property of the prompt as much as of the model. Asked to
-\emph{forecast} which names will outperform over the following month, on the same
-subject and the same dates, the cross-sectional IC inside the training window is
-\ForecastICPre. Asked to \emph{recall} what each name did, it is \LlamaICPre.
+Every measurement so far came from a prompt that asked the model to recall, and
+that choice is not incidental to the result. Put the same subject and the same
+months behind a forecast prompt, asking which names will outperform over the
+following month, and the cross-sectional IC inside the training window is
+\ForecastICPre. Ask instead what each name did, and it is \LlamaICPre. The
+leakage is a property of the prompt as much as of the model.
 
-A practitioner can therefore hold a contaminated model, evaluate it under a
-forecast framing, measure nothing, and conclude that contamination is not a
-problem for their application. The measured leakage depends on how hard the
-prompt invites retrieval.
+The practical consequence is worse than a smaller number. Someone holding a
+contaminated model can evaluate it under a forecast framing, find nothing, and
+conclude on what looks like good evidence that contamination is not a problem
+for their application. The leakage has not gone anywhere. The prompt has stopped
+inviting retrieval, and a test of this kind measures how hard it invites it.
 
 \section{Portfolio implications}
 
@@ -555,8 +561,9 @@ Table~\ref{tab:backtest} translates the signal into a backtest. Construction is
 deliberately plain: rank the cross-section, centre the ranks to zero net
 exposure, scale to constant gross exposure, hold one month, rebalance. No
 optimiser, no shrinkage, no leverage target and no transaction costs. Costs are
-omitted because including them would only reduce the in-window Sharpe ratio, and
-the in-window Sharpe ratio is the thing we are arguing is spurious.
+left out because including them would only reduce the in-window Sharpe ratio,
+and the in-window Sharpe ratio is the number this paper argues is spurious.
+Subtracting from it would make the case look stronger than it is.
 
 \begin{table}[t]
   \caption{Dollar-neutral long-short book on the recall signal for
@@ -595,62 +602,84 @@ months the model cannot have seen reports \LlamaSharpePost.
 \section{Limitations}
 \label{sec:limitations}
 
-\paragraph{The staggered design is not identified.} With cutoffs that differ
-across subjects, a calendar month is inside one model's window and outside
-another's, and month fixed effects would absorb the period effect that a
-single-subject comparison cannot rule out. We registered that design and cannot
-estimate it. The two subjects with panels have \DiDNCutoffs{} distinct cutoffs
-and nested rather than crossing windows, giving \DiDIdentifyingMonths{}
-identifying months. Our estimator checks for this and refuses to report a
-coefficient rather than returning the value a rank-deficient least-squares
-problem would produce. Three distinct cutoffs are the minimum: with two, the
-later-cutoff model is the treated one in every disagreeing month, so the
-treatment indicator is a relabelling of model identity.
+The design registered for this study was a staggered-cutoff comparison, and it
+cannot be estimated on the subjects available. The idea behind it was sound.
+With cutoffs that differ across models, a calendar month falls inside one
+model's window and outside another's, and month fixed effects then absorb the
+period effect that no single-subject comparison can rule out. The data will not
+support the estimation. The two subjects with panels have \DiDNCutoffs{}
+distinct cutoffs and windows that nest rather than cross, which leaves
+\DiDIdentifyingMonths{} identifying months. Three distinct cutoffs are the
+minimum for this design, because with two the later-cutoff model is the treated
+one in every month where the models disagree, so the treatment indicator is a
+relabelling of model identity. The estimator tests for this and refuses to
+report a coefficient rather than returning the number a rank-deficient
+least-squares problem would hand back.
 
-The identification we do have is within-subject. The re-pairing tests hold the
-calendar period fixed and vary only the correspondence between answers and
-outcomes, so they are not exposed to the period confound.
+What identification remains is within-subject, and that is why the re-pairing
+tests carry as much weight here as they do. They hold the calendar period fixed
+and vary only which answer is scored against which month's outcome, so the
+period confound that the staggered design was meant to absorb cannot reach
+them.
 
-\paragraph{Power on the deep segment.} The segment-local contrasts are the
-cleanest statement of the effect and are not significant at the five percent
-level. On \LlamaSegDeepN{} pre-cutoff months the name-demeaned gap has
-$p = \LlamaICTwoWDeepP$ and the cross-sectional gap has $p = \LlamaICDeepP$.
-Concentrating the effect sharpens the point estimate and shrinks the sample. The
-results that carry significance are the full-window IC gap
-($p = \LlamaICP$), the re-pairing tests ($p = \LlamaCFDatePPre$ and
-$p = \LlamaCFSharpePPre$) and the changepoint ($p = \LlamaCPP$).
+Power is the next constraint, and it bites hardest where the argument is
+sharpest. The segment-local contrasts are the cleanest statement of the effect
+and neither is significant at five percent: on \LlamaSegDeepN{} pre-cutoff
+months the name-demeaned gap has $p = \LlamaICTwoWDeepP$ and the
+cross-sectional gap has $p = \LlamaICDeepP$. That is the arithmetic of
+concentrating an effect, which sharpens the point estimate and shrinks the
+sample in the same move. The results that do carry significance are the
+full-window IC gap ($p = \LlamaICP$), the two re-pairing tests
+($p = \LlamaCFDatePPre$ and $p = \LlamaCFSharpePPre$) and the changepoint
+($p = \LlamaCPP$).
 
-\paragraph{One primary subject.} \LlamaModelId{} is the only subject with a
-complete contrast. \OssModelId{} contributes in-window observations and the
-refusal channel. We do not generalise to language models as a class.
+Behind both of those sits a plainer limit. \LlamaModelId{} is the only subject
+with a complete contrast. \OssModelId{} contributes in-window observations and
+the refusal channel and nothing outside its window, because it refuses there. A
+protocol demonstrated on one subject is a protocol demonstrated, not a property
+of language models as a class, and this paper claims only the first.
 
-\paragraph{Cache provenance.} The provider retired \LlamaModelId{} during this
-work, and it is served by none of our registered providers. Its cached responses
-are now the only record of the registered result, and its six buffer months,
-never queried, cannot be obtained. The response cache is therefore tracked in
-version control and is the canonical artefact: the analysis regenerates every
-published number from it offline, and no part of the result can be reproduced
-from the provider.
+That subject can no longer be queried. The provider retired \LlamaModelId{}
+during this work and none of the registered providers serves it, so its cached
+responses are now the only record of the registered result, and its six buffer
+months, never sent, cannot be obtained at all. This is why the response cache is
+tracked in version control and treated as the canonical artefact rather than as
+a convenience: every published number regenerates from it offline, and no part
+of the result can be reproduced from the provider. A reader who does not trust
+the cache has no independent way to check it, and saying so is better than
+implying otherwise.
 
-\paragraph{Universe.} The \UniverseSize{} US large caps used here are among the
-most written-about equities in any corpus. The estimate is plausibly an upper bound and should not
-be extrapolated to smaller names or other markets without rerunning the protocol.
+The universe is the last of these, and it cuts in one direction. The
+\UniverseSize{} US large caps scored here are among the most written-about
+equities in any corpus, which makes them the easiest case a model could face in
+trying to recall a month. The estimate should be read as a plausible upper
+bound rather than a typical one, and it should not be carried across to smaller
+names or other markets without rerunning the protocol there.
 
 \section{Conclusion}
 
-Training-data contamination in LLM equity backtests is measurable, and for the
-subject we study it is worth an annualised Sharpe ratio of \LlamaSharpePre{}
-in window against \LlamaSharpePost{} out. It sits in the cross-section rather
-than in market direction, so a dollar-neutral construction concentrates rather
-than removes it. Part of what looks like contamination inside a training window
-is a standing tilt that paid, and telling the two apart requires a segmentation
-the vendor's cutoff does not supply. The model's own responses supply one, and
-they do so without any realised returns, which makes the boundary estimable
-rather than assumed.
+Training-data contamination in an LLM equity backtest is measurable, and on the
+subject studied here it is worth an annualised Sharpe ratio of
+\LlamaSharpePre{} in window against \LlamaSharpePost{} out. Where it sits
+matters more than how large it is. The leakage lives in the cross-section rather
+than in market direction, so a dollar-neutral construction concentrates it
+instead of removing it, which is the reverse of what neutrality is usually
+relied on to do. Part of what looks like contamination inside a training window
+is a standing tilt that happened to pay, and separating the two takes a
+segmentation the vendor's cutoff does not supply. The model's own responses
+supply one, and they do it without any realised returns, which turns the
+boundary from something assumed into something estimated.
+
+The practical reading is narrow. Nothing here says a language model cannot
+forecast returns. It says that a backtest run inside a training window does not
+answer the question, that the usual defence of market neutrality makes this
+particular problem worse rather than better, and that the date a vendor
+publishes is a claim to be checked rather than a fact to be used.
 
 \section*{Reproducibility}
 
-Every number here regenerates from the repository offline, with no API key, by
+None of the above has to be taken on trust. Every number here regenerates from
+the repository offline, with no API key, by
 running \texttt{scripts/\allowbreak{}analyse.py},
 \texttt{scripts/\allowbreak{}make\_tables.py} and
 \texttt{scripts/\allowbreak{}make\_figures.py}. The text contains no hand-typed
