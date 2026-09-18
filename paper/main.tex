@@ -82,13 +82,10 @@ demonstrated on one primary subject. We do not claim a general law about languag
 models, and we do not propose a trading strategy.
 \end{abstract}
 
-%% No \ccsdesc. The CCS taxonomy is optional for a non-archival workshop, and
-%% the three concepts that fitted were broad enough to tell a reader nothing the
-%% title and keywords do not. Restore with \ccsdesc[weight]{Concept~Subconcept}
-%% if the submission form asks for it.
-\keywords{large language models, data contamination, look-ahead bias, model risk,
-backtest evaluation}
-
+%% No \ccsdesc and no \keywords. Both are optional at a non-archival workshop,
+%% and both sat between the abstract and the introduction saying what the title
+%% and abstract had already said. Restore with \ccsdesc[weight]{Concept~Sub}
+%% and \keywords{...} if the submission form asks for them.
 \maketitle
 
 \section{Introduction}
@@ -651,7 +648,7 @@ the vendor's cutoff does not supply. The model's own responses supply one, and
 they do so without any realised returns, which makes the boundary estimable
 rather than assumed.
 
-\section*{Reproducibility and AI-use disclosure}
+\section*{Reproducibility}
 
 Every number here regenerates from the repository offline, with no API key, by
 running \texttt{scripts/\allowbreak{}analyse.py},
@@ -665,15 +662,8 @@ committed number differs from what the code produces. Seeds are fixed at
 permutation test \NPermutations{}, and the response cache is keyed by SHA-256
 over the model id, the prompt and the system prompt.
 
-The codebase and the analysis pipeline in this study were written with
-substantial assistance from an AI coding assistant (Claude). The research
-question, the experimental design, the choice of statistics, the interpretation
-of results and this text are the author's. The assistant wrote and refactored
-code, proposed diagnostics, and identified several defects in an earlier version
-of the analysis, including a permutation p-value reported at its resolution floor
-and a demeaning choice that misclassified one segment. All statistical claims
-were verified against regenerated artefacts.
-
+%% References begin on a page of their own.
+\clearpage
 \bibliographystyle{ACM-Reference-Format}
 \bibliography{references}
 
