@@ -6,6 +6,19 @@
 \usepackage{booktabs}
 \usepackage{amsmath}
 
+%% Model ids and script paths are set in a monospaced face that will not
+%% hyphenate, so one long token pushes its whole line into the margin.
+%% Two things prevent that: scripts/make_tables.py writes \allowbreak after each
+%% separator inside a generated code span, and emergencystretch lets TeX loosen
+%% a line rather than overrun it when no break is available. Together they take
+%% the paper from seven overfull lines to none.
+%%
+%% The hyphenat package would also work and is not used: its [htt] option
+%% redefines \texttt and then asks inconsolata for italic and slanted shapes it
+%% does not have, which trades seven overfull lines for twenty-six font
+%% substitution warnings.
+\setlength{\emergencystretch}{2em}
+
 \input{generated/macros}
 
 %% Load the typewriter font definition before any table uses it. acmart maps
@@ -281,13 +294,13 @@ estimator's resolution are printed as inequalities throughout.
 
 Table~\ref{tab:leakage} reports the headline contrast.
 
-\begin{table}[t]
+\begin{table*}[t]
   \caption{Cross-sectional recall IC by subject. \OssModelId{} declines to answer
   for its whole post-cutoff window, so it has no out-of-window observations.}
   \label{tab:leakage}
   \small
   \input{generated/table_leakage}
-\end{table}
+\end{table*}
 
 For the primary subject the gap is \LlamaICGap{} with a bootstrap interval of
 [\LlamaICCILo, \LlamaICCIHi] and $p = \LlamaICP$, on \LlamaICNPre{} pre-cutoff
@@ -335,6 +348,7 @@ Table~\ref{tab:segments} shows that this is what the primary subject does.
   from responses alone.}
   \label{tab:segments}
   \small
+  \setlength{\tabcolsep}{3.5pt}
   \input{generated/table_segments}
 \end{table}
 
@@ -493,6 +507,7 @@ the in-window Sharpe ratio is the thing we are arguing is spurious.
   months. Standard errors follow \citet{lo2002statistics}.}
   \label{tab:backtest}
   \small
+  \setlength{\tabcolsep}{3.5pt}
   \input{generated/table_backtest}
 \end{table}
 
@@ -569,7 +584,7 @@ rather than assumed.
 \section*{Reproducibility and AI-use disclosure}
 
 Every number here regenerates from the repository offline, with no API key, by
-running \texttt{scripts/analyse.py} and \texttt{scripts/make\_tables.py}. The
+running \texttt{scripts/\allowbreak{}analyse.py} and \texttt{scripts/\allowbreak{}make\_tables.py}. The
 text contains no hand-typed statistic: each is a macro written from the
 machine-readable results. Continuous integration reruns the pipeline and fails if
 any committed number differs from what the code produces. Seeds are fixed at

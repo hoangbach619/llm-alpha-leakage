@@ -108,14 +108,7 @@ def _subject_macros(payload: dict[str, Any], prefix: str) -> list[str]:
     a(_macro(f"{prefix}Cutoff", str(payload.get("documented_cutoff", MISSING))))
     # Wrapped in \texttt here rather than at each use, so a model identifier
     # renders the same way in the prose and in the tables.
-    a(
-        _macro(
-            f"{prefix}ModelId",
-            r"\texttt{"
-            + str(payload.get("model_id", MISSING)).replace("_", r"\_")
-            + "}",
-        )
-    )
+    a(_macro(f"{prefix}ModelId", _tex(str(payload.get("model_id", MISSING)))))
 
     # Cross-sectional leakage, the headline statistic.
     for key, tag in (
@@ -338,7 +331,19 @@ def _table_detectors(subjects: dict[str, dict[str, Any]]) -> str:
 
 
 def _tex(text: str) -> str:
-    return r"\texttt{" + text.replace("_", r"\_") + "}"
+    """Monospaced, with a line break permitted after each separator.
+
+    A model identifier runs to twenty-odd characters and the monospaced face
+    will not hyphenate, so one of them in a narrow column pushes its line into
+    the margin. ``\allowbreak`` after each separator lets TeX break the token
+    where a reader would already read a join, and inserts no hyphen that could
+    be mistaken for part of the name. Only ``-`` and ``/`` are marked: breaking
+    after the dot in a version number would read as a sentence ending.
+    """
+    escaped = text.replace("_", r"\_")
+    for separator in ("-", "/"):
+        escaped = escaped.replace(separator, separator + r"\allowbreak{}")
+    return r"\texttt{" + escaped + "}"
 
 
 def main() -> int:
