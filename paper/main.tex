@@ -63,19 +63,20 @@ identical. We measure the gap on a pre-registered monthly grid of
 $p = \LlamaICP$). A dollar-neutral long-short book on the same signal shows an
 annualised Sharpe ratio of \LlamaSharpePre{} in window and \LlamaSharpePost{} out.
 
-Three results qualify the usual reading of such a gap. The leakage is
-cross-sectional, not directional: the model's month-level direction call is
-\LlamaLevelPre{} accurate before the cutoff and \LlamaLevelPost{} after it, so a
-market-neutral construction removes the component that does not leak and keeps
-the one that does. A pre-cutoff advantage is by itself insufficient evidence of
-recall, because a standing cross-sectional tilt that happened to pay produces the
-same signature; one stretch of this model's training window is exactly that, with
-an apparent IC that falls to \LlamaSegLateTwoW{} once each name's own average is
-removed within a behaviourally homogeneous segment. And contamination leaves a
-signature in the responses alone: month-to-month repetition of the model's own
-ranking rises from \LlamaTemplatePre{} in window to \LlamaTemplatePost{} out, and
-a changepoint search on that series locates a boundary at \LlamaCPEst{}
-($p = \LlamaCPP$) using no prices, no returns and no labels.
+Three results complicate the usual reading of a gap like that. The leakage is
+cross-sectional rather than directional: the model's month-level direction call
+is \LlamaLevelPre{} accurate before the cutoff and \LlamaLevelPost{} after it,
+so market-neutral construction strips out the component that does not leak and
+keeps the one that does. A pre-cutoff advantage is not on its own evidence of
+recall, because a standing tilt across the cross-section that happened to pay
+leaves the same trace. One stretch of this model's training window is exactly
+that, and its apparent IC falls to \LlamaSegLateTwoW{} once each name's own
+average is removed within a stretch where the model behaves consistently.
+Contamination also leaves a mark in the responses by themselves: month-to-month
+repetition of the model's own ranking rises from \LlamaTemplatePre{} in window
+to \LlamaTemplatePost{} out, and a changepoint search on that series puts a
+boundary at \LlamaCPEst{} ($p = \LlamaCPP$) using no prices, no returns and no
+labels.
 
 The contribution is a measurement protocol and two label-free detectors,
 demonstrated on one primary subject. We do not claim a general law about language
@@ -103,18 +104,20 @@ a measured backtest result would survive if the model had never seen the
 evaluation period, and whether that can be established without trusting the
 vendor's cutoff date.
 
-The protocol here scores a from-memory recall probe cross-sectionally, month by month,
-on a pre-registered grid, and splits the months by each subject's documented
-training cutoff. The leakage is large in strategy units. For the primary subject
+The protocol scores a recall probe across the cross-section, month by month, on
+a pre-registered grid, and splits the months by each subject's documented
+training cutoff. Measured that way the leakage is large, and it is large in the
+units a desk would quote. For the primary subject
 the cross-sectional IC is \LlamaICPre{} in window against \LlamaICPost{} out, and
 the implied dollar-neutral book runs at an annualised Sharpe ratio of
 \LlamaSharpePre{} against \LlamaSharpePost{}. Against a null that re-pairs months
 while holding both marginals fixed, the in-window Sharpe sits at
 $p = \LlamaCFSharpePPre$.
 
-Three findings qualify that number.
+That number needs three qualifications, and each one changes what a
+practitioner should do about it.
 
-Where the leakage sits is not where the intuition puts it. Decomposing an answer
+The first is that the leakage does not sit where intuition puts it. Decomposing an answer
 into the month's average and the ordering within the month separates two
 quantities that behave differently across the cutoff. The month-level direction
 call barely moves, \LlamaLevelPre{} against \LlamaLevelPost{}, which makes it a
@@ -123,15 +126,15 @@ The ordering is what collapses. A dollar-neutral book holds the ordering and
 discards the level, so market-neutral construction offers no protection here; it
 concentrates the exposure.
 
-A pre-cutoff advantage does not on its own establish recall: a model with a fixed
-preference for part of the cross-section scores a high IC in any period where
-that preference paid, with no month-specific memory at all. Separating the two
+The second is that a pre-cutoff advantage does not on its own establish recall.
+A model with a fixed preference for part of the cross-section scores a high IC
+in any period where that preference paid, with no month-specific memory at all. Separating the two
 requires removing each name's own average within a stretch over which the model
 behaves homogeneously, and the choice of stretch decides the answer
 (Section~\ref{sec:segment}).
 
-Contamination also turns out to be detectable with no realised returns at all.
-Asked about a month it has coverage for, the model produces a different ranking
+The third is that contamination turns out to be detectable with no realised
+returns at all. Asked about a month it has coverage for, the model produces a different ranking
 from month to month; asked about a month it does not, it repeats a standing
 template. Measuring that repetition needs no prices, so the statistic can be
 swept across the calendar to locate a boundary rather than assume one. That is
@@ -161,9 +164,9 @@ of \UniverseSize{} names rather than one firm at a time, which is what exposes
 the level call and the cross-section as separate quantities
 (Section~\ref{sec:where}). That ranking is translated into a dollar-neutral book
 and a Sharpe ratio, so the leakage is stated in the units a backtest reports. The
-pre-cutoff window is split at a boundary estimated from the model's own behaviour
-rather than taken from the vendor. And two of our detectors need no realised
-outcomes at all, which no retrieval-based probe scored against returns can offer.
+pre-cutoff window is split at a boundary estimated from the model's own
+behaviour rather than taken from the vendor. Two of the detectors need no
+realised outcomes at all, which nothing scored against returns can offer.
 
 This regime is also the one where they report the bias is worst. Monthly data is
 low frequency, and a 70B-parameter model is a large model, which is consistent
@@ -197,26 +200,27 @@ bias.
 \citet{lopezlira2025memorization} independently report that masking fails. Two
 results in opposite corners of the literature therefore say the same thing: a
 change in performance under masking is not by itself evidence about look-ahead
-bias. This repository implements the masking ablation and does not run it as
-evidence, and the counterfactual-date test of Section~\ref{sec:cfdate} is the
-substitute, since it leaves entity knowledge untouched and breaks only the date.
+bias. The masking ablation is implemented here and deliberately not run as evidence.
+The counterfactual-date test of Section~\ref{sec:cfdate} stands in its place,
+because it leaves entity knowledge untouched and breaks only the date.
 
-Four recent efforts sit closest to the instruments used here.
+Four recent efforts sit closest to the instruments used here, and the
+distinctions are narrow enough to be worth stating precisely.
 \citet{gao2025lookahead} estimate a Lookahead Propensity from a date-only recall
-query per firm-date and show it collapses to zero just after the cutoff, then use
-it as a regressor to detect contamination in a forecast-accuracy regression;
-that test needs realised outcomes, and their boundary is sharp at the documented
-cutoff where ours sits a year early, which Section~\ref{sec:boundary} reconciles.
-\citet{eliseev2026fakedate} perturb the date in the prompt and test forecast
-sensitivity, in macroeconomic forecasting; we perturb the pairing after the fact,
-on cached responses, which costs nothing and preserves both marginals.
-\citet{benhenda2026lookaheadbench} benchmarks look-ahead bias through alpha decay
-across market regimes against point-in-time models; we localise the boundary
-within a single model instead of comparing models.
-\citet{li2025profitmirage} document that agent backtest returns evaporate past
-the knowledge window and apply counterfactual perturbation as a training
-mitigation; we use re-pairing as a diagnostic on a signal rather than as a
-training objective.
+query per firm-date and watch it collapse to zero just after the cutoff, then
+use it as a regressor in a forecast-accuracy regression. That test needs
+realised outcomes, and their boundary falls sharply at the documented cutoff
+where ours sits a year early, which Section~\ref{sec:boundary} reconciles.
+\citet{eliseev2026fakedate} perturb the date inside the prompt and re-query,
+in macroeconomic forecasting. The perturbation here happens after the fact, on
+responses already cached, which costs nothing and preserves both marginals.
+\citet{benhenda2026lookaheadbench} benchmarks look-ahead bias through alpha
+decay across market regimes, measured against point-in-time models, where the
+object here is to locate a boundary inside one model rather than to rank models
+against each other. \citet{li2025profitmirage} document agent backtest returns
+evaporating past the knowledge window and apply counterfactual perturbation as a
+training mitigation, which is the same instrument put to a different end: theirs
+trains, ours diagnoses.
 
 Mitigation is the other response. \citet{he2025chronological} train ChronoBERT
 and ChronoGPT on text available only up to each point in time, and report that
@@ -288,10 +292,10 @@ a Sharpe ratio above two from a model that is reciting the answer.
 
 Every subject is scored on one pre-registered monthly grid: \UniverseSize{}
 liquid US large caps, \GridFirst{} to \GridLast{}, fixed before any subject was
-run. One grid across all subjects is what makes two of them comparable at all,
-since the per-subject date lists an earlier version of this work used confound
-any difference between two models with the difference between the calendar
-periods they were scored on. Each subject's pre-cutoff and post-cutoff labels are
+run. One grid across all subjects is what makes any two of them comparable:
+give each subject its own list of dates and any difference between two models is
+confounded with the difference between the periods each was scored on. Each
+subject's pre-cutoff and post-cutoff labels are
 derived from its own documented cutoff, with \BufferMonths{} months either side
 excluded as ambiguous. Vendors document cutoffs to month precision at best, and
 commentary about a month keeps being written for months afterwards, so the
@@ -315,15 +319,17 @@ this paper regenerates from it offline with no API key.
 Each month's answer is scored as a cross-sectional Spearman rank correlation
 against realised monthly returns. Spearman rather than Pearson because the
 model's stated percentages are invented and their scale carries no information.
-Two demeanings are used. The first removes the month's mean from both sides,
+The scoring uses two demeanings. The first removes the month's mean from both
+sides,
 leaving the dollar-neutral bet. The second also removes each name's own average
 within a segment, leaving only month-specific deviation.
 
 Inference on every gap is a moving-block bootstrap over months
 \citep{kunsch1989jackknife} with block length \BlockLength{} and \NBootstrap{}
-replicates, seeded. Monthly information coefficients are serially dependent, and an
-independent-draw interval would be too narrow. A Welch $t$ is computed alongside
-as an equal-weight-per-month companion and is never the primary inference.
+replicates, seeded. Monthly information coefficients are serially dependent, so
+an independent-draw interval would come out too narrow. A Welch $t$ runs
+alongside it, weighting every month equally, and is never the primary
+inference.
 
 Randomisation p-values use the add-one estimator of
 \citet{phipson2010permutation}, $\hat{p} = (1 + \#\{T_b \geq T_{\text{obs}}\}) /
@@ -396,11 +402,10 @@ demeaning and are then read as recall.
 Table~\ref{tab:segments} shows that this is what the primary subject does.
 
 \begin{table}[t]
-  \caption{Segment analysis for \LlamaModelId. Columns are the cross-sectional
-  IC, the IC after removing name averages within the segment, the same after
-  removing them over the whole window, and the mean pairwise rank correlation
-  among the segment's own months. The segment boundary is \LlamaBoundary, located
-  from responses alone.}
+  \caption{Segment analysis for \LlamaModelId. The IC columns are raw, then
+  demeaned by name within the segment, then over the whole window; the last is
+  mean pairwise rank correlation among the segment's own months. The boundary
+  \LlamaBoundary{} was located from responses alone.}
   \label{tab:segments}
   \small
   \setlength{\tabcolsep}{3.5pt}
@@ -515,8 +520,9 @@ analysis of Section~\ref{sec:segment} agrees, and neither was told the other's
 answer.
 
 \begin{table*}[t]
-  \caption{Label-free detectors. Template similarity and refusal rate use no
-  realised returns. The located cutoff is a changepoint on the template series.}
+  \caption{Label-free detectors. Neither template similarity nor refusal rate
+  uses a realised return. The located cutoff is a changepoint on the template
+  series.}
   \label{tab:detectors}
   \small
   \input{generated/table_detectors}
@@ -678,18 +684,17 @@ publishes is a claim to be checked rather than a fact to be used.
 
 \section*{Reproducibility}
 
-None of the above has to be taken on trust. Every number here regenerates from
-the repository offline, with no API key, by
-running \texttt{scripts/\allowbreak{}analyse.py},
+None of the above has to be taken on trust. Every number regenerates from the
+repository offline, with no API key, by running
+\texttt{scripts/\allowbreak{}analyse.py},
 \texttt{scripts/\allowbreak{}make\_tables.py} and
-\texttt{scripts/\allowbreak{}make\_figures.py}. The text contains no hand-typed
-statistic: each is a macro written from the machine-readable results, and the
-figures are drawn from the same panel through the same functions that produce
-the tables. Continuous integration reruns the pipeline and fails if any
-committed number differs from what the code produces. Seeds are fixed at
-\Seed{} throughout, the bootstrap uses \NBootstrap{} replicates and every
-permutation test \NPermutations{}, and the response cache is keyed by SHA-256
-over the model id, the prompt and the system prompt.
+\texttt{scripts/\allowbreak{}make\_figures.py}. No statistic in the text is
+typed by hand: each is a macro written from the machine-readable results, and
+the figures come from the same panel through the same functions as the tables.
+Continuous integration reruns the pipeline and fails if a committed number stops
+matching what the code produces. Seeds are fixed at \Seed{}, the bootstrap uses
+\NBootstrap{} replicates and every permutation test the same, and the response
+cache is keyed by SHA-256 over the model id, the prompt and the system prompt.
 
 %% References begin on a page of their own.
 \clearpage
