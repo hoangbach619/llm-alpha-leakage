@@ -128,24 +128,82 @@ a general characterisation of language models.
 
 \section{Related work}
 
-\citet{didisheim2025memory} show that an LLM asked to analyse a firm's financial
-statements performs better when the reporting period precedes the model's
-training cutoff, and attribute the difference to memory. Our design is a
-controlled replication of that comparison with four extensions: the outcome is
-cross-sectional rather than firm-level, the leakage is translated into portfolio
-units, the pre-cutoff window is split at a boundary estimated from behaviour
-rather than taken from the vendor, and two detectors are introduced that require
-no realised outcomes.
+\citet{didisheim2025memory} identify look-ahead bias by prompting a model to
+recall a specific realised value, a stock return, with no context, and build a
+memorisation proxy from that retrieval. They report that the bias is more severe
+at lower data frequencies, for indexes, and for larger models, and that it is
+insignificant for small models at high frequencies.
 
-\citet{lopezlira2023chatgpt} report that ChatGPT headline sentiment predicts next-day
-returns, and the subsequent literature has largely been about how much of that
-survives contamination controls. \citet{glasserman2024lookahead} find that GPT
-sentiment scores carry look-ahead bias detectable through anonymisation of firm
-names. \citet{lopezlira2025memorization} document memorisation in LLM economic
-forecasts. \citet{gao2025lookahead} propose a direct test of look-ahead bias in
-LLM forecasts, and \citet{li2025profitmirage} build a benchmark around leakage in
-LLM financial agents. \citet{he2025chronological} approach the problem by
-constructing chronologically consistent evaluations.
+Their probe is, in substance, ours. We replicate the retrieval-based
+memorisation probe and do not claim it. What is new here is what is done with
+the responses. The probe is scored \emph{cross-sectionally}, as a monthly ranking
+of \UniverseSize{} names rather than one firm at a time, which is what exposes
+the level call and the cross-section as separate quantities
+(Section~\ref{sec:where}). That ranking is translated into a dollar-neutral book
+and a Sharpe ratio, so the leakage is stated in the units a backtest reports. The
+pre-cutoff window is split at a boundary estimated from the model's own behaviour
+rather than taken from the vendor. And two of our detectors need no realised
+outcomes at all, which no retrieval-based probe scored against returns can offer.
+
+Our regime is also the one where they report the bias is worst. Monthly data is
+low frequency, and a 70B-parameter model is a large model, which is consistent
+with the size of the in-window effect reported below and is a reason to read it
+as an upper bound rather than a typical case.
+
+\citet{lopezlira2023chatgpt} report that headline-level scores from a language
+model predict subsequent returns; the current version of that work uses
+post-cutoff headlines specifically to avoid contamination. The concern was made
+precise by \citet{lopezlira2025memorization}, who state the identification
+problem directly: once a model has seen the realised values, any output is
+consistent with both skill and memorisation, so counterfactual forecasting
+ability is non-identified. They demonstrate exact recall of economic and
+financial values before the cutoff, none after it, and report that instructions
+to respect historical boundaries fail and that masking fails because models
+reconstruct entities and dates from minimal context. Our design takes their
+non-identification result as its premise.
+
+\citet{sarkar2024lookahead} develop direct tests for look-ahead bias that turn on
+events being unpredictable relative to a prespecified information set, and find
+it when predicting risk factors from earnings calls and election winners from
+biographies. Their tests still require an outcome to be predicted; the detectors
+in Section~\ref{sec:labelfree} do not.
+
+Entity masking deserves a note, because it is the obvious ablation and it is
+weaker than it looks. \citet{glasserman2024lookahead} separate look-ahead bias
+from a distraction effect, in which knowledge of the named firms interferes with
+reading a text's sentiment, and find that anonymised headlines \emph{outperform},
+which they read as the distraction effect dominating look-ahead bias.
+\citet{lopezlira2025memorization} independently report that masking fails. Two
+results in opposite corners of the literature therefore say the same thing: a
+change in performance under masking is not by itself evidence about look-ahead
+bias. This repository implements the masking ablation and does not run it as
+evidence, and the counterfactual-date test of Section~\ref{sec:cfdate} is the
+substitute, since it leaves entity knowledge untouched and breaks only the date.
+
+Four recent efforts sit closest to our instruments.
+\citet{gao2025lookahead} estimate a Lookahead Propensity from a date-only recall
+query per firm-date and show it collapses to zero just after the cutoff, then use
+it as a regressor to detect contamination in a forecast-accuracy regression;
+that test needs realised outcomes, and their boundary is sharp at the documented
+cutoff where ours sits a year early (Section~\ref{sec:segment}).
+\citet{eliseev2026fakedate} perturb the date in the prompt and test forecast
+sensitivity, in macroeconomic forecasting; we perturb the pairing after the fact,
+on cached responses, which costs nothing and preserves both marginals.
+\citet{benhenda2026lookaheadbench} benchmarks look-ahead bias through alpha decay
+across market regimes against point-in-time models; we localise the boundary
+within a single model instead of comparing models.
+\citet{li2025profitmirage} document that agent backtest returns evaporate past
+the knowledge window and apply counterfactual perturbation as a training
+mitigation; we use re-pairing as a diagnostic on a signal rather than as a
+training objective.
+
+Mitigation is the other response. \citet{he2025chronological} train ChronoBERT
+and ChronoGPT on text available only up to each point in time, and report that
+in a news-to-returns application their real-time outputs match a much larger
+Llama model, which they read as look-ahead bias being modest in that setting.
+That is a different application and a different probe from ours, and the contrast
+is worth stating: bias measured through a forecasting pipeline can be small while
+bias measured through direct retrieval is large.
 
 Our closest methodological neighbours sit outside finance. Membership-inference
 and extraction work asks whether a specific example was in the training set
@@ -229,6 +287,7 @@ For the primary subject the gap is \LlamaICGap{} with a bootstrap interval of
 and \LlamaICNPost{} post-cutoff months.
 
 \subsection{The level call is not the memory}
+\label{sec:where}
 
 Decomposing the answer into its level and its cross-section separates two things
 that behave differently. The level call is the sign of the average recalled
@@ -290,6 +349,7 @@ Section~\ref{sec:labelfree}, which never sees a realised return. The segmentatio
 therefore cannot have been chosen to flatter the contrast it is used to explain.
 
 \section{Breaking the date binding}
+\label{sec:cfdate}
 
 The sharpest evidence that the in-window IC is month-specific recall comes from
 re-pairing. Keep each response exactly as given and score month $M$'s answer
