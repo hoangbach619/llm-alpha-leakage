@@ -195,8 +195,10 @@ be read as typical.
 
 **One draw per month at temperature zero.** The design has no repeat-query
 variation, so the template statistic measures repetition across *months* rather
-than across repeated calls for the same month. See the open item in NOTES.md
-about the phrasing of this in the introduction.
+than across repeated calls for the same month. The paper says so in both places
+that describe it, and a referee is right that repeat draws at non-zero
+temperature would be a second, independent way to measure the same collapse.
+That experiment is not run here, and on a retired subject it cannot be.
 
 **The detectors are demonstrated, not validated.** Two detectors on two models is
 a demonstration that they fire where they should. It is not a false-positive rate

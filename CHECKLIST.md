@@ -6,14 +6,14 @@ Every mechanical item has a command beside it, so nothing here rests on memory.
 Run the whole gate first:
 
 ```bash
-make verify PYTHON=.venv/bin/python   # tests, types, lint, offline reproduction
-make paper  PYTHON=.venv/bin/python   # paper/main.pdf
+make verify        # tests, types, lint, offline reproduction
+make paper         # paper/main.pdf
 ```
 
-`PYTHON` is passed explicitly because the Makefile defaults it to bare `python`.
-On a machine with another interpreter ahead of the venv on `PATH`, a bare
-`make verify` collects 17 import errors and fails before running a single test.
-See OPEN-2 in `NOTES.md`.
+Both work with no arguments. `make verify` resolves this project's venv by
+absolute path rather than trusting `PATH`, so another interpreter sitting ahead
+of it cannot break the import, and a `check-env` prerequisite reports one
+actionable line if no usable interpreter is found. See RESOLVED-2 in `NOTES.md`.
 
 ---
 
@@ -85,8 +85,11 @@ See OPEN-2 in `NOTES.md`.
       grep -c 'newcommand' paper/generated/macros.tex   # 224
       pdftotext paper/main.pdf - | grep -c '??'         # expect 0
       ```
-- [x] **`make verify` passes**, including the offline reproduction check that
-      fails if any committed number differs from what the code produces.
+- [x] **`make verify` passes with no arguments**, including the offline
+      reproduction check that fails if any committed number differs from what
+      the code produces. Verified with an Anaconda interpreter still first on
+      `PATH`, which is the case a reviewer cloning the repository is most likely
+      to hit.
 - [x] **Paper compiles with zero errors and no undefined references.**
       ```bash
       grep -cE '^! ' paper/main.log && grep -c undefined paper/main.log
@@ -127,8 +130,9 @@ See OPEN-2 in `NOTES.md`.
       runs 10 to 162 words.
 - [ ] **Read `REFEREE.md` before the review period opens.** It leads with the
       boundary question, which is the objection most likely to arrive first.
-- [ ] **Open item in `NOTES.md`** about the introduction's phrasing of the
-      template statistic. Author's call, not fixed silently.
+- [x] **Both open items in `NOTES.md` resolved** on the author's approval: the
+      introduction's phrasing of the template statistic, and the reproduction
+      gate's interpreter resolution. Recorded as RESOLVED-1 and RESOLVED-2.
 
 ## After acceptance
 

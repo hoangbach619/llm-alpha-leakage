@@ -18,9 +18,9 @@ related-work corrections and the boundary reconciliation.
 
 ---
 
-### OPEN-2. For your decision: `make verify` picks the wrong interpreter
+### RESOLVED-2. `make verify` picked the wrong interpreter. Fixed on your approval
 
-Not fixed. The Makefile line is `PYTHON ?= python`. On this machine an Anaconda
+Was: the Makefile line `PYTHON ?= python`. On this machine an Anaconda
 interpreter sits ahead of the venv on `PATH`, so a bare `make verify` runs
 pytest under Python 3.12.2 from `/opt/anaconda3`, fails to import `llm_leakage`,
 and reports 17 collection errors before running a test.
@@ -34,17 +34,35 @@ claims every number regenerates from the repository and `CHECKLIST.md` tells a
 reader to run `make verify`. A reviewer who clones the repository and runs it
 bare will see a red failure that has nothing to do with the work.
 
-The one-character fix is `PYTHON ?= .venv/bin/python`. It changes build
-behaviour, so it is yours to approve rather than mine to apply. CI is unaffected;
-`.github/workflows/ci.yml` sets up the environment itself. `CHECKLIST.md` passes
-`PYTHON` explicitly in the meantime.
+**Fixed.** `PYTHON` now resolves this project's venv by absolute path, falls
+back to `uv run python` when the venv has not been created, and only then to a
+bare interpreter. An explicitly passed `PYTHON=` still wins. A `check-env`
+prerequisite on `verify` turns the seventeen collection errors into one
+actionable line naming the interpreter and how to fix it.
+
+Acceptance test, run exactly as specified, with `/opt/anaconda3/bin/python`
+still first on `PATH`:
+
+```
+$ which python
+/opt/anaconda3/bin/python
+$ make verify
+/Users/bo/.../.venv/bin/python -m pytest tests/unit -m "not integration"
+...
+EXIT=0
+```
+
+All three resolution paths were exercised: venv present, venv missing with uv
+present, and both missing. CI is unaffected, since
+`.github/workflows/ci.yml` runs the four steps through `uv run` and not through
+the Makefile. The header comment claiming `make verify` "is what CI runs" was
+inaccurate and now says what CI actually does.
 
 ---
 
-### OPEN-1. For your decision: the introduction's phrasing of the template statistic
+### RESOLVED-1. The introduction's phrasing of the template statistic. Fixed on your approval
 
-Not fixed. Raising it rather than changing it, because it touches how a claim
-reads.
+Raised rather than changed at the time, because it touched how a claim reads.
 
 The introduction says:
 
@@ -63,9 +81,9 @@ explicitly. Only the introduction's compressed version can be misread, and a
 referee who misreads it would believe the paper has sampling evidence it does not
 have.
 
-A minimal fix that changes no claim would be "produces a different ranking from
-month to month" in place of "produces a different ranking each time". Your call.
-Recorded in `REFEREE.md` under open weaknesses either way.
+**Fixed.** "produces a different ranking each time" is now "produces a different
+ranking from month to month". The sentence now describes the statistic the
+protocol computes. No claim changed and no number moved.
 
 ---
 

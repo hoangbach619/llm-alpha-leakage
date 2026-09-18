@@ -1,10 +1,19 @@
-# Developer entry points. `make verify` is the gate: it is what CI runs and what
-# must pass before a commit that touches code or results.
+# Developer entry points. `make verify` is the gate, and must pass before a
+# commit that touches code or results. CI runs the same four steps through
+# `uv run` rather than through this file; see .github/workflows/ci.yml.
 
-PYTHON ?= python
+# The interpreter. A bare `python` is whatever sits first on PATH, which on a
+# machine with Anaconda installed is not this project's environment: importing
+# llm_leakage then fails and the gate reports a wall of collection errors that
+# have nothing to do with the code. Resolve this project's venv by absolute
+# path, fall back to uv when the venv has not been created yet, and only then to
+# a bare interpreter. An explicitly passed PYTHON= still wins.
+VENV_PYTHON := $(CURDIR)/.venv/bin/python
+UV := $(shell command -v uv 2>/dev/null)
+PYTHON ?= $(if $(wildcard $(VENV_PYTHON)),$(VENV_PYTHON),$(if $(UV),uv run python,python))
 UNSET_KEYS := env -u GROQ_API_KEY -u GOOGLE_API_KEY -u OPENAI_API_KEY -u TOGETHER_API_KEY
 
-.PHONY: help install test types lint format reproduce verify paper clean
+.PHONY: help install check-env test types lint format reproduce verify paper clean
 
 help:
 	@echo "install    install the project and dev tools from uv.lock"
@@ -13,7 +22,7 @@ help:
 	@echo "lint       ruff check and ruff format --check"
 	@echo "reproduce  regenerate every artefact and the README offline, then"
 	@echo "           fail if anything committed differs from what was produced"
-	@echo "verify     test + types + lint + reproduce  (what CI runs)"
+	@echo "verify     test + types + lint + reproduce  (the gate)"
 	@echo "paper      build paper/main.pdf from the generated macros"
 
 install:
@@ -45,7 +54,17 @@ reproduce:
 		    echo "Either commit the regenerated output or fix the drift."; \
 		    exit 1)
 
-verify: test types lint reproduce
+# One actionable line instead of seventeen import errors, for anyone who clones
+# the repository and runs the gate before creating the environment.
+check-env:
+	@$(PYTHON) -c "import llm_leakage" >/dev/null 2>&1 || { \
+	  echo "make: the interpreter in use cannot import llm_leakage."; \
+	  echo "      interpreter: $(PYTHON)"; \
+	  echo "      run 'make install' to build the environment from uv.lock,"; \
+	  echo "      or pass one explicitly: make verify PYTHON=/path/to/python"; \
+	  exit 1; }
+
+verify: check-env test types lint reproduce
 
 paper:
 	cd paper && latexmk -pdf -interaction=nonstopmode main.tex
