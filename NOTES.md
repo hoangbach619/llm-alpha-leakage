@@ -18,6 +18,29 @@ related-work corrections and the boundary reconciliation.
 
 ---
 
+### OPEN-2. For your decision: `make verify` picks the wrong interpreter
+
+Not fixed. The Makefile line is `PYTHON ?= python`. On this machine an Anaconda
+interpreter sits ahead of the venv on `PATH`, so a bare `make verify` runs
+pytest under Python 3.12.2 from `/opt/anaconda3`, fails to import `llm_leakage`,
+and reports 17 collection errors before running a test.
+
+`make verify PYTHON=.venv/bin/python` passes, exit 0, with the reproduction check
+clean. Every verify result reported during this pass was produced that way.
+
+This is not a defect in the analysis and it changes no number. It is a
+reproduction-gate defect, which matters more than usual here, because the paper
+claims every number regenerates from the repository and `CHECKLIST.md` tells a
+reader to run `make verify`. A reviewer who clones the repository and runs it
+bare will see a red failure that has nothing to do with the work.
+
+The one-character fix is `PYTHON ?= .venv/bin/python`. It changes build
+behaviour, so it is yours to approve rather than mine to apply. CI is unaffected;
+`.github/workflows/ci.yml` sets up the environment itself. `CHECKLIST.md` passes
+`PYTHON` explicitly in the meantime.
+
+---
+
 ### OPEN-1. For your decision: the introduction's phrasing of the template statistic
 
 Not fixed. Raising it rather than changing it, because it touches how a claim

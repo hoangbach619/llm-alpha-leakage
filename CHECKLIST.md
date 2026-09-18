@@ -6,9 +6,14 @@ Every mechanical item has a command beside it, so nothing here rests on memory.
 Run the whole gate first:
 
 ```bash
-make verify        # tests, types, lint, offline reproduction
-make paper         # paper/main.pdf
+make verify PYTHON=.venv/bin/python   # tests, types, lint, offline reproduction
+make paper  PYTHON=.venv/bin/python   # paper/main.pdf
 ```
+
+`PYTHON` is passed explicitly because the Makefile defaults it to bare `python`.
+On a machine with another interpreter ahead of the venv on `PATH`, a bare
+`make verify` collects 17 import errors and fails before running a single test.
+See OPEN-2 in `NOTES.md`.
 
 ---
 
