@@ -1,5 +1,182 @@
 # NOTES
 
+## Copy-edit and camera-ready pass, 2026-09-18
+
+Audit of `paper/main.tex` and the bibliography before any change. Nothing has
+been modified. Items are graded CLAIM (touches a claim, needs your decision,
+not fixed silently), MECHANICAL (safe to fix once the plan is approved) and
+VERIFIED (checked and clean).
+
+Baseline: `make verify` passes, the paper compiles to five pages with zero
+errors and no undefined references, and every macro used resolves.
+
+---
+
+### CLAIM-C1. BLOCKING. The anchor citation is miscited
+
+The paper currently says:
+
+> Didisheim et al. show that an LLM asked to analyse a firm's **financial
+> statements** performs better when the **reporting period** precedes the
+> model's training cutoff, and attribute the difference to memory.
+
+That is not what they do. From the published abstract and record (Economics
+Letters 256, 2025, doi 10.1016/j.econlet.2025.112602, verified): they prompt
+language models to **retrieve historical stock returns with no contextual
+information**, and construct a proxy for memorisation-driven predictability from
+that retrieval.
+
+Their probe is, in substance, the probe this paper uses. The related-work
+sentence describes a different experiment.
+
+Two consequences, and the second is the one that matters.
+
+The factual error is visible to anyone who knows the literature, and the
+workshop committee includes people who do. Misdescribing the anchor paper is the
+kind of thing that costs credibility across the whole submission.
+
+The novelty framing is also affected. The paper claims "a controlled replication
+of that comparison with four extensions", the first being "the outcome is
+cross-sectional rather than firm-level". Against the correct baseline, the probe
+itself is much closer to theirs than the current text admits, and the honest
+statement of what is new is narrower and more specific: cross-sectional scoring
+of the same kind of retrieval, the translation into portfolio units, the
+behavioural boundary, and the label-free detectors.
+
+Their reported findings are also omitted, and one of them bears directly on
+scope: look-ahead bias falls with finer data frequency, is negligible for
+smaller models, and rises with aggregation level. A referee may reasonably ask
+where a monthly, 50-name, 70B-parameter design sits on those three axes.
+
+I have not touched this. It rewrites the related-work paragraph and adjusts a
+novelty claim, which is yours to decide.
+
+### CLAIM-C2. BLOCKING. Glasserman and Lin: the emphasis is reversed
+
+The paper currently says:
+
+> Glasserman and Lin find that GPT sentiment scores carry look-ahead bias
+> detectable through anonymisation of firm names.
+
+Their abstract separates two effects: a look-ahead bias, and a **distraction
+effect** in which general knowledge of the named companies interferes with
+measuring a text's sentiment. Their reported result is that anonymised headlines
+**outperform**, which they read as the distraction effect mattering more than
+look-ahead bias.
+
+The current sentence keeps the anonymisation procedure and drops the finding, so
+it implies the procedure exposes look-ahead bias when the authors conclude
+something closer to the opposite. This also bears on the entity-masking ablation
+this repository implements but does not run: their result is the reason masking
+alone is a weak instrument, which is already the position taken in
+`src/llm_leakage/experiment/ablations.py` and in `DEFENSE.md`.
+
+### CLAIM-C3. Lopez-Lira and Tang: imprecise and dated
+
+The paper says they "report that ChatGPT headline sentiment predicts next-day
+returns". The current version of that paper works with **post-knowledge-cutoff
+headlines** specifically to sidestep contamination, and reports roughly 90%
+portfolio-day hit rates on the initial reaction plus predictable subsequent
+drift, with forecasting ability increasing in model size.
+
+The existing sentence is defensible for the original result but understates that
+the authors themselves addressed contamination. The following sentence, "the
+subsequent literature has largely been about how much of that survives
+contamination controls", reads slightly oddly once that is known.
+
+### CLAIM-C4. A directly relevant prior work sits in the bibliography, uncited
+
+`sarkar2024lookahead`, Sarkar and Vafa, "Lookahead Bias in Pretrained Language
+Models" (SSRN 4754678), is present in `paper/references.bib` and cited nowhere.
+It was cited in v1. It is on-topic for a paper about look-ahead bias in
+pretrained models.
+
+Searching for the citation audit also surfaced several 2025 to 2026 papers on
+benchmarking look-ahead bias that this paper does not cite. I have not chased
+them down, because the brief says not to pad related work, and because deciding
+what counts as required prior art for a benchmark paper is a scope judgment.
+
+Flagging rather than acting: either cite Sarkar and Vafa or remove the dead
+entry, and tell me whether you want a wider prior-art sweep.
+
+---
+
+### MECHANICAL items, safe once approved
+
+**M1. "IC" is never defined.** The abstract writes "cross-sectional information
+coefficient" at first mention and then uses the bare "IC" eleven lines later,
+with no "(IC)" anywhere. Fix: define it at first use.
+
+**M2. "LLM" is never expanded.** Used in the subtitle and the abstract's first
+sentence. Standard for the venue, but ACM style expands once.
+
+**M3. No CCS concepts.** `\ccsdesc` is absent. Task 3 requires it.
+
+**M4. Protocol constants are typed by hand and bypass the macro file.** The
+paper's discipline is that no number is typed by hand, and these break it:
+
+| Value | Occurrences | Macro available |
+|---|---:|---|
+| `50` (universe size) | 3 | no |
+| `2021-10 to 2026-04` (grid range) | 1 | no |
+| `10{,}000` (replicates) | 2 | **yes, `\NPermutations`, and it is used four lines later** |
+| `42` (seed) | 1 | no |
+| "block length three" | 1 | no |
+
+The 10,000 case is the sharp one: the macro exists and two sites bypass it. The
+bootstrap count and the permutation count are conceptually different constants
+that currently share a value, so the fix is to emit `\NBootstrap`,
+`\BlockLength`, `\UniverseSize`, `\GridFirst`, `\GridLast` and `\Seed` from
+the generator rather than to point both at `\NPermutations`.
+
+**M5. `p`-value typography.** Fifteen sites use `$p = \ldots$` in math. Two sites
+write "p-value" in roman. Should be `$p$-value`.
+
+**M6. Table 4 has no units.** Columns "Mean", "Ann." and "Max DD" are
+percentages, per month, per year and peak-to-trough respectively, and the header
+says none of it. The caption does not either.
+
+**M7. Decimals do not align** in the numeric table columns. Right-aligned `r`
+columns align the last digit, not the decimal point, so +49.1 and +8.7 sit
+ragged.
+
+**M8. Model identifiers render inconsistently.** Tables use `\texttt`, the
+running text uses roman for the same strings.
+
+**M9. Six BibTeX warnings**, all completeness under ACM-Reference-Format: empty
+publisher and address for `carlini2021extracting` and `shi2024detecting`, and
+missing page numbers for `phipson2010permutation` and `shi2024detecting`.
+
+**M10. Two divergent bibliography files.** `docs/references.bib` has 7 entries
+and is the v1 file. `paper/references.bib` has 16 and is what the paper actually
+resolves. Your brief referred to `docs/references.bib`, which is not the live
+one. Nothing is broken; the stale copy is a trap for the next person.
+
+---
+
+### VERIFIED clean
+
+- All seven `\label`s are referenced and all seven `\ref`s resolve. No
+  undefined or duplicated keys.
+- Four tables, each captioned, each cited in the text before it appears, and
+  rendered in order.
+- Every macro used in the text is defined. 159 of 216 defined macros are unused,
+  which is the generator emitting a full set by design, not a defect.
+- Spelling is consistently British across 10 instances with no American variant.
+- Bibliographic details verified against the published record for
+  `didisheim2025memory`, `lopezlira2023chatgpt` and `glasserman2024lookahead`.
+  The *entries* are correct; it is the *characterisations* in the prose that are
+  wrong, which is C1 to C3.
+- Previously agreed prose fixes confirmed in place: the introduction's findings
+  run 6, 2 and 5 sentences with varied openings, the abstract and introduction
+  both say three qualifications, and "it concentrates the exposure" is joined
+  with a semicolon rather than standalone.
+- `make verify` passes; five pages; zero LaTeX errors.
+
+---
+
+## Hardening pass, 2026-09-17
+
 Open items from the pre-change audit of 2026-09-17.
 
 **Status: all 14 items resolved.** What was done and why is in

@@ -1,5 +1,160 @@
 # PLAN
 
+## Copy-edit and camera-ready pass, 2026-09-18
+
+Plan for tasks 1 to 5. Written before any change. Findings are in
+[NOTES.md](NOTES.md).
+
+Target: ICAIF 2026 workshop on LLMs and Generative AI for Finance, non-archival,
+single-blind, PDF, no length limit, deadline 7 October 2026.
+
+Scope limits held throughout: no rewrite, no scope change, no new experiment, no
+Gemini run, no change to the response cache, no limitation softened, no number
+touched. Five pages stands as written.
+
+---
+
+## Current state
+
+`paper/main.tex`, 489 lines, eleven sections, four tables, fifteen citations.
+`\documentclass[sigconf,nonacm]{acmart}`. Compiles to five pages, zero errors, no
+undefined references. `make verify` passes. Every statistic resolves through
+`paper/generated/macros.tex`.
+
+The audit found the paper mechanically sound. Cross-references, float order,
+captions, spelling and macro coverage are all clean (NOTES, VERIFIED). What it
+did not find clean is the related-work section.
+
+## The blocker
+
+**Three of the paper's citation characterisations are wrong or imprecise, and one
+of them is the anchor.** Didisheim et al. prompt language models to retrieve
+historical stock returns from memory, which is essentially this paper's probe.
+The related-work section says they ask an LLM to analyse financial statements.
+Glasserman and Lin's reported conclusion is that a distraction effect outweighs
+look-ahead bias; the paper keeps their method and drops that finding, implying
+the reverse. Lopez-Lira and Tang's current version addresses contamination
+directly, which the paper's summary does not reflect.
+
+These are C1 to C3 in NOTES.md. Fixing them rewrites a related-work paragraph and
+narrows a novelty claim, so under the integrity constraint I have not touched
+them and will not until you decide.
+
+**Nothing else in tasks 1 to 4 is blocked.** The mechanical work can proceed in
+parallel with your decision, and I propose to start there.
+
+---
+
+## Task 1 and 2: consistency and citations
+
+Done as an audit; the findings are in NOTES.md. What remains is fixing.
+
+**Mechanical, on approval:**
+
+- Define "IC" at first use and expand "LLM" once (M1, M2).
+- Emit `\UniverseSize`, `\GridFirst`, `\GridLast`, `\NBootstrap`,
+  `\BlockLength` and `\Seed` from `scripts/make_tables.py`, sourced from
+  `configs/grid.yaml` and the code constants, and replace the six hand-typed
+  sites (M4). The `10{,}000` case is the one that matters: `\NPermutations`
+  already exists and two sites bypass it. The bootstrap and permutation counts
+  get separate macros because they are separate constants that happen to share a
+  value today.
+- `$p$-value` at the two roman sites (M5).
+- Fill publisher, address and pages for the four incomplete bib entries, clearing
+  all six BibTeX warnings (M9).
+- Delete `docs/references.bib` or make it a pointer, so one live bibliography
+  remains (M10). It is the v1 file, unused by the paper, and a trap.
+
+**Blocked on you:** C1, C2, C3, and the `sarkar2024lookahead` decision in C4.
+
+## Task 3: camera-ready
+
+- Add `\ccsdesc` with the two or three concepts that fit: applied computing in
+  economics, computing methodologies in natural language processing, and
+  information systems evaluation. I will propose exact strings rather than guess
+  silently.
+- Units in Table 4's header, per month, per year and percent for drawdown (M6).
+- Decimal alignment in numeric columns, via `siunitx` `S` columns in the
+  generated tabulars (M7). This changes `scripts/make_tables.py` output, so
+  `make verify` re-runs and the committed tables update; no value changes.
+- One rendering convention for model identifiers, `\texttt` everywhere (M8).
+- Confirm the page-1 repository footnote, front matter, abstract and AI-use
+  disclosure are present and correctly placed. All four already are; this is a
+  check, not a change.
+
+## Task 4: de-AI line pass over the whole paper
+
+The introduction, abstract and limitations were already done. Remaining: related
+work, design, cross-sectional leakage, date binding, label-free detector,
+framing, portfolio implications, conclusion and the reproducibility section.
+
+The mechanical scan is already clean across the whole file: zero em-dashes or
+en-dashes, zero connective-adverb openers, zero meta-hedges, zero marketing
+verbs, zero filler adjectives, zero "not merely X but Y". What a regex cannot
+catch is templated paragraph shape, and that is what the pass is for. The one
+structure I have already noticed is the limitations section, where five
+`\paragraph` blocks share a lead-in-plus-explanation rhythm. That is a
+conventional shape for a limitations section and I lean toward leaving it; I will
+flag rather than churn it.
+
+Rule for this pass: rewrite a sentence only when it trips a named tell, and keep
+the number in every claim. No sentence gets touched for being plain.
+
+## Task 5: three artefacts
+
+- `REFEREE.md`: the sharpest objection to each result and method, split into ones
+  the paper already answers and genuine open weaknesses, written for a reader who
+  knows the ChatGPT-forecasting literature. `DEFENSE.md` already covers fourteen
+  method-level objections; `REFEREE.md` is the adversarial read of the finished
+  paper rather than of the repository, so it will be shorter, harsher, and will
+  say plainly where the paper is thin.
+- `CHECKLIST.md`: mapped to the workshop's stated requirements, each item done or
+  open, with the repository-push gate called out as blocking. That gate is still
+  open: `preprint` has no upstream and the footnote on page 1 currently resolves
+  to a default branch carrying the v1 design.
+- A recompiled PDF, shown to you, with a list of every change.
+
+---
+
+## Order of work
+
+1. Mechanical fixes from tasks 1 to 3, which touch no claim. `make verify` after
+   each.
+2. Citation corrections, once you decide on C1 to C4.
+3. De-AI pass over the remaining sections.
+4. `REFEREE.md`, `CHECKLIST.md`, final PDF.
+
+## Commit sequence
+
+1. `docs: copy-edit audit plan and findings` (this file and NOTES.md)
+2. `fix: emit protocol constants as macros and remove hand-typed values`
+3. `docs: camera-ready front matter, table units and decimal alignment`
+4. `docs: correct the related-work characterisations` (blocked on C1 to C4)
+5. `docs: de-AI pass over the remaining sections`
+6. `docs: referee read and submission checklist`
+
+## What I need from you
+
+1. **C1, the Didisheim characterisation.** Approve a rewrite of that paragraph.
+   The correct description makes their probe closer to ours, so the novelty claim
+   narrows to cross-sectional scoring, portfolio translation, the behavioural
+   boundary and the label-free detectors. That is a smaller claim than the paper
+   currently makes, and it is the accurate one.
+2. **C2 and C3**, the Glasserman and Lopez-Lira sentences. Same kind of fix,
+   lower stakes.
+3. **C4.** Cite Sarkar and Vafa, or drop the uncited entry? And do you want a
+   wider prior-art sweep, given several 2025 to 2026 look-ahead-bias benchmark
+   papers surfaced during the citation check?
+4. **CCS concepts.** I will propose exact strings for your approval rather than
+   pick them unilaterally.
+
+Items 1 to 3 are on the critical path for the related-work section. Everything
+else can start now.
+
+---
+
+## Hardening pass, 2026-09-17
+
 Plan for hardening the repository and rewriting the paper and documentation
 against the v2 cross-sectional design. Written before any change. Open questions
 and anything I could not verify are in [NOTES.md](NOTES.md).
