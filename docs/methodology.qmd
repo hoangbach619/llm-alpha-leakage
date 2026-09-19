@@ -1,5 +1,5 @@
 ---
-title: "Memorization or alpha? Detecting look-ahead contamination in cross-sectional equity signals"
+title: "Memorisation or alpha? Detecting look-ahead contamination in cross-sectional equity signals"
 subtitle: "Methodology for the llm-alpha-leakage benchmark (v2, cross-sectional design)"
 author: "Bach Nguyen"
 date: "2026-09-17"

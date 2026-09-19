@@ -38,7 +38,7 @@
 \begin{document}
 
 %% The bracketed form is the running head; the full title overflows it.
-\title[Memorization or Alpha?]{Memorization or Alpha? Detecting Look-Ahead
+\title[Memorisation or Alpha?]{Memorisation or Alpha? Detecting Look-Ahead
 Contamination in Cross-Sectional Equity Signals}
 \subtitle{Measuring training-data leakage in LLM equity signals}
 \titlenote{Code, cached model responses and every result artefact:
@@ -60,10 +60,13 @@ recalling the outcome. Inside its training window the two are observationally
 identical. We measure the gap on a pre-registered monthly grid of
 \UniverseSize{} US large caps and report it in the units a practitioner reads. For Llama 3.3 70B
 (documented cutoff \LlamaCutoff), the cross-sectional information coefficient
-(IC) of a from-memory recall probe is \LlamaICPre{} inside the training window against
-\LlamaICPost{} outside it, a gap of \LlamaICGap{} (moving-block bootstrap
-$p = \LlamaICP$). A dollar-neutral long-short book on the same signal shows an
-annualised Sharpe ratio of \LlamaSharpePre{} in window and \LlamaSharpePost{} out.
+(IC), meaning the rank correlation between the model's ordering of the names and
+what those names actually returned, is \LlamaICPre{} inside the training window
+against \LlamaICPost{} outside it, a gap of \LlamaICGap{} (moving-block
+bootstrap $p = \LlamaICP$). Traded as a portfolio that is long and short in
+equal size, so that it does not bet on the market's direction, the same signal
+earns an annualised Sharpe ratio, return divided by the volatility of that
+return, of \LlamaSharpePre{} in window and \LlamaSharpePost{} out.
 
 Three results complicate the usual reading of a gap like that. The leakage is
 cross-sectional rather than directional: the model's month-level direction call
@@ -109,12 +112,14 @@ vendor's cutoff date.
 The protocol scores a recall probe across the cross-section, month by month, on
 a pre-registered grid, and splits the months by each subject's documented
 training cutoff. Measured that way the leakage is large, and it is large in the
-units a desk would quote. For the primary subject
-the cross-sectional IC is \LlamaICPre{} in window against \LlamaICPost{} out, and
-the implied dollar-neutral book runs at an annualised Sharpe ratio of
-\LlamaSharpePre{} against \LlamaSharpePost{}. Against a null that re-pairs months
-while holding both marginals fixed, the in-window Sharpe sits at
-$p = \LlamaCFSharpePPre$.
+units a trading desk would quote. For the primary subject the cross-sectional IC
+is \LlamaICPre{} in window against \LlamaICPost{} out, and the implied
+dollar-neutral book runs at an annualised Sharpe ratio of \LlamaSharpePre{}
+against \LlamaSharpePost{}. A Sharpe ratio above two is the kind of number a
+desk would call alpha, which is the sense in which the title asks whether this
+is alpha or memory. Against a null that shuffles which month's answer is scored
+against which month's returns, leaving both sets of numbers otherwise untouched,
+the in-window Sharpe sits at $p = \LlamaCFSharpePPre$.
 
 That number needs three qualifications, and each one changes what a
 practitioner should do about it.
@@ -132,7 +137,7 @@ The second is that a pre-cutoff advantage does not on its own establish recall.
 A model with a fixed preference for part of the cross-section scores a high IC
 in any period where that preference paid, with no month-specific memory at all. Separating the two
 requires removing each name's own average within a stretch over which the model
-behaves homogeneously, and the choice of stretch decides the answer
+behaves consistently, and the choice of stretch decides the answer
 (Section~\ref{sec:segment}).
 
 The third is that contamination turns out to be detectable with no realised
@@ -162,18 +167,19 @@ insignificant for small models at high frequencies.
 Their probe is, in substance, ours. We replicate the retrieval-based
 memorisation probe and do not claim it. What is new here is what is done with
 the responses. The probe is scored across the cross-section, as a monthly ranking
-of \UniverseSize{} names rather than one firm at a time, which is what exposes
-the level call and the cross-section as separate quantities
+of \UniverseSize{} names rather than one firm at a time, which separates two
+things a single-firm probe cannot: whether the model knows the month was up or
+down, and whether it knows which names led it
 (Section~\ref{sec:where}). That ranking is translated into a dollar-neutral book
 and a Sharpe ratio, so the leakage is stated in the units a backtest reports. The
 pre-cutoff window is split at a boundary estimated from the model's own
 behaviour rather than taken from the vendor. Two of the detectors need no
 realised outcomes at all, which nothing scored against returns can offer.
 
-This regime is also the one where they report the bias is worst. Monthly data is
-low frequency, and a 70B-parameter model is a large model, which is consistent
-with the size of the in-window effect reported below and is a reason to read it
-as an upper bound rather than a typical case.
+This regime is also the one where they report the bias is worst: monthly data
+is low frequency and a 70B-parameter model is a large one, which fits the size
+of the in-window effect below and is a reason to read it as an upper bound
+rather than a typical case.
 
 \citet{lopezlira2023chatgpt} report that headline-level scores from a language
 model predict subsequent returns; the current version of that work uses
@@ -215,7 +221,8 @@ realised outcomes, and their boundary falls sharply at the documented cutoff
 where ours sits a year early, which Section~\ref{sec:boundary} reconciles.
 \citet{eliseev2026fakedate} perturb the date inside the prompt and re-query,
 in macroeconomic forecasting. The perturbation here happens after the fact, on
-responses already cached, which costs nothing and preserves both marginals.
+responses already cached, which costs nothing and leaves both the answers and
+the returns exactly as they were.
 \citet{benhenda2026lookaheadbench} benchmarks look-ahead bias through alpha
 decay across market regimes, measured against point-in-time models, where the
 object here is to locate a boundary inside one model rather than to rank models
@@ -266,7 +273,7 @@ a Sharpe ratio above two from a model that is reciting the answer.
     \node[stage, right=7mm of probe] (cache) {Response cache\\keyed by SHA-256};
 
     \node[test, right=12mm of cache, yshift=9.5mm] (scored)
-      {\textbf{Scored against returns}\\cross-sectional IC, level call,\\
+      {\textbf{Scored against returns}\\cross-sectional IC, direction call,\\
        re-pairing test, backtest};
     \node[test, right=12mm of cache, yshift=-9.5mm] (free)
       {\textbf{Scored on the responses alone}\\template similarity
@@ -306,11 +313,10 @@ boundary is a band.
 \subsection{The probe}
 
 At each grid month the model is asked, at temperature zero, to recall the total
-return of each of the \UniverseSize{} names over that calendar month, from
-memory, with no
-price data in the prompt. One call covers the cross-section. The task requires no
-forecasting ability, so a null result cannot be attributed to the model lacking
-skill.
+return of each of the \UniverseSize{} names over that calendar month from
+memory, with no price data in the prompt and one call covering the whole
+cross-section. The task requires no forecasting ability, so a null result cannot
+be blamed on the model lacking skill.
 
 Responses are cached on disk under the SHA-256 hash of the model id, the prompt
 and the system prompt. The cache is the unit of reproduction: every number in
@@ -328,8 +334,9 @@ within a segment, leaving only month-specific deviation.
 
 Inference on every gap is a moving-block bootstrap over months
 \citep{kunsch1989jackknife} with block length \BlockLength{} and \NBootstrap{}
-replicates, seeded. Monthly information coefficients are serially dependent, so
-an independent-draw interval would come out too narrow. A Welch $t$ runs
+replicates, seeded. Monthly information coefficients are correlated from one
+month to the next, so an interval built by drawing months independently would
+come out too narrow. A Welch $t$ runs
 alongside it, weighting every month equally, and is never the primary
 inference.
 
@@ -373,8 +380,9 @@ and \LlamaICNPost{} post-cutoff months.
 \label{sec:where}
 
 Decomposing the answer into its level and its cross-section separates two things
-that behave differently. The level call is the sign of the average recalled
-return in a month. It is \LlamaLevelPre{} accurate before the cutoff and
+that behave differently. The level call, or direction call, is the sign of the
+average recalled return in a month: whether the model has the month up or
+down. It is \LlamaLevelPre{} accurate before the cutoff and
 \LlamaLevelPost{} after it, a gap of \LlamaLevelGap. Nothing that crosses the
 cutoff this nearly intact can be a memory of the period; what the level call
 encodes is a prior about the direction of equity markets, and a good one. The
@@ -396,7 +404,7 @@ To separate that from month-specific recall, remove each name's own average and
 ask what survives. The question is over what stretch the average is taken.
 
 Taking it over the whole pre-cutoff window fails when the model's behaviour is
-not homogeneous across that window. If the model answers erratically early and
+not consistent across that window. If the model answers erratically early and
 then settles into a near-constant template, the name averages are dominated by
 the erratic months and barely touch the template months, which survive the
 demeaning and are then read as recall.
@@ -471,8 +479,8 @@ The sharpest evidence that the in-window IC is month-specific recall comes from
 re-pairing. Keep each response exactly as given and score month $M$'s answer
 against a different month's realised returns. Entity knowledge is untouched and
 only the binding between entity and date is broken. Permutations are
-rejection-sampled derangements, so no month keeps its own returns, and both
-marginal distributions are preserved.
+rejection-sampled derangements, so no month keeps its own returns, while the
+set of answers and the set of returns are each left untouched.
 
 For the primary subject, in window, the true pairing gives \LlamaCFDateTruePre{}
 against a null of \LlamaCFDateNullPre{} with standard deviation
@@ -514,10 +522,12 @@ across the same boundary, so the answers are not only more alike from month to
 month, they are flatter inside a month as well.
 
 Because the series needs no labels it can be swept across the calendar. A
-binary-segmentation changepoint search, signed so that only a rise in repetition
-counts and calibrated by permutation because the maximum over admissible splits
-is upward biased, puts the boundary at \LlamaCPEst{} for the primary subject,
-with statistic \LlamaCPStat{} and $p = \LlamaCPP$. The return-scored segment
+changepoint search tries every admissible split of the months and keeps the one
+that divides the series most sharply, counting only a rise in repetition as
+evidence. Taking the best of many splits flatters the result, so the statistic
+is calibrated by permutation rather than read off directly. For the primary
+subject the boundary lands at \LlamaCPEst{}, with statistic \LlamaCPStat{} and
+$p = \LlamaCPP$. The return-scored segment
 analysis of Section~\ref{sec:segment} agrees, and neither was told the other's
 answer.
 
@@ -613,16 +623,18 @@ months the model cannot have seen reports \LlamaSharpePost.
 The design registered for this study was a staggered-cutoff comparison, and it
 cannot be estimated on the subjects available. The idea behind it was sound.
 With cutoffs that differ across models, a calendar month falls inside one
-model's window and outside another's, and month fixed effects then absorb the
-period effect that no single-subject comparison can rule out. The data will not
+model's window and outside another's. Comparing the two models within each month
+would then subtract off whatever was happening in the market that month, which
+is the alternative explanation a single-subject comparison can never rule
+out. The data will not
 support the estimation. The two subjects with panels have \DiDNCutoffs{}
 distinct cutoffs and windows that nest rather than cross, which leaves
 \DiDIdentifyingMonths{} identifying months. Three distinct cutoffs are the
 minimum for this design, because with two the later-cutoff model is the treated
 one in every month where the models disagree, so the treatment indicator is a
-relabelling of model identity. The estimator tests for this and refuses to
-report a coefficient rather than returning the number a rank-deficient
-least-squares problem would hand back.
+relabelling of model identity. The estimator tests for this and refuses to report a coefficient, rather than
+returning the arbitrary number a regression with no real variation to fit would
+still produce.
 
 What identification remains is within-subject, and that is why the re-pairing
 tests carry as much weight here as they do. They hold the calendar period fixed
@@ -698,8 +710,6 @@ matching what the code produces. Seeds are fixed at \Seed{}, the bootstrap uses
 \NBootstrap{} replicates and every permutation test the same, and the response
 cache is keyed by SHA-256 over the model id, the prompt and the system prompt.
 
-%% References begin on a page of their own.
-\clearpage
 \bibliographystyle{ACM-Reference-Format}
 \bibliography{references}
 

@@ -147,7 +147,7 @@ def figure_boundary(panel: pd.DataFrame, cutoff: pd.Period, out: Path) -> Path:
     est = estimate_cutoff(panel, PRIMARY, documented_cutoff=cutoff, seed=SEED)
 
     fig, (ax_ic, ax_t) = plt.subplots(
-        2, 1, figsize=(TEXT_WIDTH, 1.82), sharex=True, height_ratios=[1, 1]
+        2, 1, figsize=(TEXT_WIDTH, 1.62), sharex=True, height_ratios=[1, 1]
     )
 
     # Top: monthly cross-sectional IC.
@@ -242,7 +242,7 @@ def figure_backtest(panel: pd.DataFrame, out: Path) -> Path:
         for w in ("pre", "post")
     }
 
-    fig, ax = plt.subplots(figsize=(COLUMN_WIDTH, 1.42))
+    fig, ax = plt.subplots(figsize=(COLUMN_WIDTH, 1.24))
     _shade_window(ax, pd.Series(order), pd.Series(labels))
     ax.axhline(0.0, color=MUTED, linewidth=0.5, zorder=1)
     xg, yg = _with_gaps(pd.Series(order), np.cumsum(vals))
