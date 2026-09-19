@@ -174,12 +174,10 @@ down, and whether it knows which names led it
 and a Sharpe ratio, so the leakage is stated in the units a backtest reports. The
 pre-cutoff window is split at a boundary estimated from the model's own
 behaviour rather than taken from the vendor. Two of the detectors need no
-realised outcomes at all, which nothing scored against returns can offer.
-
-This regime is also the one where they report the bias is worst: monthly data
-is low frequency and a 70B-parameter model is a large one, which fits the size
-of the in-window effect below and is a reason to read it as an upper bound
-rather than a typical case.
+realised outcomes at all, which nothing scored against returns can offer. This
+regime is also the one where they report the bias is worst, monthly data being
+low frequency and a 70B-parameter model a large one, which is a reason to read
+the in-window effect below as an upper bound rather than a typical case.
 
 \citet{lopezlira2023chatgpt} report that headline-level scores from a language
 model predict subsequent returns; the current version of that work uses
@@ -260,7 +258,7 @@ a Sharpe ratio above two from a model that is reciting the answer.
   \footnotesize
   \begin{tikzpicture}[
       box/.style={draw, rounded corners=1pt, align=center, inner sep=3pt,
-                  minimum height=8mm, font=\footnotesize},
+                  minimum height=7mm, font=\footnotesize},
       stage/.style={box, fill=black!4, text width=27mm},
       test/.style={box, text width=38mm},
       lab/.style={font=\scriptsize\itshape, inner sep=1.5pt, text=black!60},
@@ -272,10 +270,10 @@ a Sharpe ratio above two from a model that is reciting the answer.
       zero, no prices};
     \node[stage, right=7mm of probe] (cache) {Response cache\\keyed by SHA-256};
 
-    \node[test, right=12mm of cache, yshift=9.5mm] (scored)
+    \node[test, right=12mm of cache, yshift=8.5mm] (scored)
       {\textbf{Scored against returns}\\cross-sectional IC, direction call,\\
        re-pairing test, backtest};
-    \node[test, right=12mm of cache, yshift=-9.5mm] (free)
+    \node[test, right=12mm of cache, yshift=-8.5mm] (free)
       {\textbf{Scored on the responses alone}\\template similarity
        $\rightarrow$ changepoint,\\refusal rate};
 
@@ -290,10 +288,9 @@ a Sharpe ratio above two from a model that is reciting the answer.
     \node[lab, right=2mm of scored.east] {needs prices};
     \node[lab, right=2mm of free.east] {needs no prices};
   \end{tikzpicture}
-  \caption{The protocol. One shared grid and one cached set of responses feed
-  two families of test. The upper family is what a conventional evaluation runs
-  and it needs realised returns; the lower reads the responses against one
-  another, which is what lets the boundary be estimated rather than assumed.}
+  \caption{The protocol. One grid and one cached set of responses feed two
+  families of test: the upper needs realised returns, the lower reads the
+  responses against one another, which is what lets the boundary be estimated.}
   \label{fig:protocol}
 \end{figure*}
 
@@ -365,8 +362,8 @@ estimator's resolution are printed as inequalities throughout.
 Table~\ref{tab:leakage} reports the headline contrast.
 
 \begin{table*}[t]
-  \caption{Cross-sectional recall IC by subject. \OssModelId{} declines to answer
-  for its whole post-cutoff window, so it has no out-of-window observations.}
+  \caption{Cross-sectional recall IC by subject. \OssModelId{} declines to
+  answer for its whole post-cutoff window, so it has none out of window.}
   \label{tab:leakage}
   \small
   \input{generated/table_leakage}
@@ -585,8 +582,8 @@ Subtracting from it would make the case look stronger than it is.
 
 \begin{table}[t]
   \caption{Dollar-neutral long-short book on the recall signal for
-  \LlamaModelId. The last column is the add-one $p$ against a null that re-pairs
-  months. Standard errors follow \citet{lo2002statistics}.}
+  \LlamaModelId. The last column is the add-one $p$ against a null that
+  re-pairs months; standard errors follow \citet{lo2002statistics}.}
   \label{tab:backtest}
   \small
   \setlength{\tabcolsep}{3.5pt}
@@ -597,9 +594,9 @@ Subtracting from it would make the case look stronger than it is.
   \centering
   \includegraphics{generated/fig_backtest}
   \caption{Cumulative return of the dollar-neutral book, summed rather than
-  compounded because the book is rebalanced to constant gross exposure. The
-  slope inside the training window is the quantity this paper argues is recall.
-  Both Sharpe ratios are the ones in Table~\ref{tab:backtest}.}
+  compounded because it is rebalanced to constant gross exposure. The slope
+  inside the training window is what this paper argues is recall; both Sharpe
+  ratios are those in Table~\ref{tab:backtest}.}
   \label{fig:backtest}
 \end{figure}
 
@@ -696,20 +693,25 @@ answer the question, that the usual defence of market neutrality makes this
 particular problem worse rather than better, and that the date a vendor
 publishes is a claim to be checked rather than a fact to be used.
 
+%% Reproducibility starts a fresh page rather than leaving a four-line tail
+%% stranded after the conclusion, and the reference list then gets its own.
+\clearpage
 \section*{Reproducibility}
 
-None of the above has to be taken on trust. Every number regenerates from the
-repository offline, with no API key, by running
+None of the above has to be taken on trust. Every number regenerates offline
+from the repository, with no API key, by running
 \texttt{scripts/\allowbreak{}analyse.py},
 \texttt{scripts/\allowbreak{}make\_tables.py} and
-\texttt{scripts/\allowbreak{}make\_figures.py}. No statistic in the text is
-typed by hand: each is a macro written from the machine-readable results, and
-the figures come from the same panel through the same functions as the tables.
-Continuous integration reruns the pipeline and fails if a committed number stops
-matching what the code produces. Seeds are fixed at \Seed{}, the bootstrap uses
-\NBootstrap{} replicates and every permutation test the same, and the response
-cache is keyed by SHA-256 over the model id, the prompt and the system prompt.
+\texttt{scripts/\allowbreak{}make\_figures.py}. No statistic is typed by hand:
+each is a macro written from the machine-readable results, and the figures come
+from the same panel through the same functions as the tables. Continuous
+integration reruns the pipeline and fails if a committed number stops matching
+the code. Seeds are fixed at \Seed{}, the bootstrap and every permutation test
+use \NBootstrap{} replicates, and the response cache is keyed by SHA-256 over
+the model id, the prompt and the system prompt.
 
+%% The reference list begins on a page of its own.
+\clearpage
 \bibliographystyle{ACM-Reference-Format}
 \bibliography{references}
 
