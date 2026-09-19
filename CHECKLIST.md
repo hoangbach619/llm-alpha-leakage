@@ -57,10 +57,11 @@ actionable line if no usable interpreter is found. See RESOLVED-2 in `NOTES.md`.
 - [x] **Author name and affiliation on the paper.** Imperial College Business
       School, London.
 - [x] **No length limit, so no padding and no cutting.** The paper is seven
-      pages and stands as written. It grew from six when the protocol diagram
-      and the two data figures went in.
+      pages and stands as written: five before the figures went in, seven after
+      the protocol diagram, the two data figures and the plain-language
+      definitions.
       ```bash
-      pdfinfo paper/main.pdf | grep Pages
+      pdfinfo paper/main.pdf | grep Pages      # 7
       ```
 - [x] **No overfull or underfull lines, and no float collisions.** Checked in
       the log, not by eye, and then confirmed by eye on every page.
@@ -69,18 +70,20 @@ actionable line if no usable interpreter is found. See RESOLVED-2 in `NOTES.md`.
       grep -c 'Underfull .hbox' paper/main.log # 0
       grep -c 'Font Warning' paper/main.log    # 0
       ```
-- [x] **Repository linked from the paper.** Title-page footnote and the
-      reproducibility section. Single-blind review means there is no identity to
-      protect.
-- [x] **CCS concepts present.** Applied computing~Economics and Computing
-      methodologies~Natural language processing at 500, General and
-      reference~Evaluation at 300.
+- [x] **Repository linked from the paper**, in the title-page footnote, which
+      is the only place the URL appears. Single-blind review means there is no
+      identity to protect, so the link is not anonymised.
       ```bash
-      pdftotext paper/main.pdf - | grep -A2 'CCS Concepts'
+      pdftotext paper/main.pdf - | grep -c 'github.com/'   # 1
       ```
-- [ ] **CCSXML metadata block**, if the submission form asks for it. Generate it
-      from ACM's own CCS tool and paste it above the `\ccsdesc` lines. The
-      concept ids are not written by hand, which is why the block is absent.
+- [ ] **CCS concepts and keywords, if the submission form asks for them.** Both
+      were dropped: the three concepts that fitted were broad enough to repeat
+      the title, and neither is required at a non-archival workshop. The
+      preamble records the syntax for putting them back, and the three concepts
+      that were drafted are Applied computing~Economics, Computing
+      methodologies~Natural language processing and General and
+      reference~Evaluation. Concept ids for a CCSXML block come from ACM's own
+      tool and are not written by hand.
 - [x] **Non-archival.** No copyright block, `printacmref=false`, `setcopyright`
       is `none`.
 
